@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biodiversiteit per stadsdeel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rustig, precies, een groenrapport van de gemeente zoals een goede krantengrafiek
+   IDEA: een veldkaart van een groeninventarisatie: per maatlat een meetlat, per stadsdeel een vlak op de kaart
+   PICTURE: klikbare kaart van de stadsdelen; grote horizontale staven, geheel als doorzichtige schaduw, selectie als smalle volle lijn
+   COLOUR and TYPE: wit met bosgroen veld, kaart in baksteentinten naar aandeel eindscore C; Fraunces koppen, Instrument Sans tekst
+   LAYOUT: sticky navigatie, groene kopband met kaart, eindscore, maatlatkaarten, verschillen, locaties, tabel, voet */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0e1813);--ink:light-dark(#13231a,#e4eee7);--muted:light-dark(#53665a,#9fb3a6);
+  --band:light-dark(#1d4b34,#12271c);--bandink:#f2f7f1;--card:light-dark(#ffffff,#15241b);--line:light-dark(#dbe3dc,#28392f);
+  --sel:light-dark(#1d5c3c,#93d46c);--tot:light-dark(rgba(96,120,105,.26),rgba(200,222,206,.17));--track:light-dark(#f1f4f1,#1b2c22);
+  --good:light-dark(#1f7a3f,#7fd48b);--bad:light-dark(#b23a22,#ff8d70);--accent:light-dark(#d8662c,#f39a5f);
+  --halo:light-dark(#ffffff,#0e1813);--mapline:light-dark(#ffffff,#0e1813)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.bar-t,.bar-s,.dbar{transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.6vw,52px)}h2{font-size:clamp(26px,3vw,36px)}h3{font-size:19px;line-height:1.25}
+p{margin:0}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+nav.top{position:sticky;top:0;z-index:20;background:var(--band);color:var(--bandink);border-bottom:1px solid rgba(255,255,255,.12)}
+nav.top .wrap{display:flex;align-items:center;gap:6px 20px;padding:12px max(5vw,16px);flex-wrap:wrap}
+nav.top b{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:18px;margin-right:auto}
+nav.top a{color:var(--bandink);text-decoration:none;opacity:.85;font-size:15px;padding:6px 0}
+nav.top a:hover,nav.top a:focus-visible{opacity:1;text-decoration:underline}
+.hero{background:var(--band);color:var(--bandink)}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:clamp(24px,4vw,56px);align-items:start}
+@media(max-width:900px){.hero-grid{grid-template-columns:minmax(0,1fr)}}
+.lede{font-size:18px;margin-top:14px;max-width:60ch;opacity:.95}
+.lede b{font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{font:inherit;font-size:14px;min-height:44px;padding:6px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:transparent;color:var(--bandink);cursor:pointer}
+.chip span{opacity:.65;margin-left:6px;font-variant-numeric:tabular-nums}
+.chip[aria-pressed=true]{background:#f2f7f1;color:#163d2a;border-color:#f2f7f1}
+.chip:focus-visible,.btn:focus-visible,.seg button:focus-visible,.lnk:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.links{display:flex;gap:16px;margin-top:6px;flex-wrap:wrap}
+.btn{font:inherit;font-size:14px;background:none;border:0;color:inherit;text-decoration:underline;cursor:pointer;min-height:44px;padding:0}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:26px}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{border-top:1px solid rgba(255,255,255,.3);padding-top:10px}
+.kpi .l{font-size:13px;opacity:.8}.kpi .v{font-family:Fraunces,Georgia,serif;font-size:clamp(26px,3vw,34px);font-variant-numeric:tabular-nums;line-height:1.1;margin-top:4px}
+.kpi .d{font-size:13px;font-variant-numeric:tabular-nums;margin-top:2px;opacity:.9}
+.panel{background:var(--card);color:var(--ink);border-radius:14px;padding:clamp(16px,2.2vw,26px);box-shadow:0 20px 50px rgba(0,0,0,.18)}
+.panel h3{margin-bottom:4px}
+.panel .sub{color:var(--muted);font-size:14px}
+.mapbox{position:relative;margin-top:10px;aspect-ratio:10387/11594;max-height:620px;margin-inline:auto}
+.mapbox svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.mapbox path{stroke:var(--mapline);cursor:pointer;transition:fill-opacity .2s}
+.mapbox path:focus{outline:none}
+.mapbox path:focus-visible{stroke:var(--accent)}
+.mapbox text{pointer-events:none;fill:var(--ink);paint-order:stroke;stroke:var(--halo);stroke-linejoin:round;font-family:"Instrument Sans",sans-serif;font-weight:600}
+.mapbox text .p{font-weight:400}
+.tip{position:absolute;pointer-events:none;background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 8px 24px rgba(0,0,0,.18);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.4;z-index:5;max-width:230px}
+.tip b{display:block;font-size:14px}
+.scale{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+.scale i{display:inline-block;width:140px;height:10px;border-radius:5px}
+.scale em{font-style:normal;display:inline-flex;align-items:center;gap:6px}
+.scale em i{width:14px;height:14px;border-radius:3px}
+.legend{display:flex;flex-wrap:wrap;gap:18px;font-size:14px;color:var(--muted);margin:10px 0 6px;align-items:center}
+.legend i{display:inline-block;vertical-align:middle;margin-right:8px;border-radius:3px}
+.lg-t{width:28px;height:18px;background:var(--tot)}.lg-s{width:28px;height:8px;background:var(--sel)}
+.rows{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 6.6em;gap:6px 14px;align-items:center}
+.row .lab{grid-column:1 / -1;font-size:14px;line-height:1.3}
+.row .lab strong{font-size:15px;margin-right:8px}
+.row .lab small{color:var(--muted);font-size:13px}
+.track{position:relative;height:40px;background:var(--track);border-radius:6px;overflow:hidden}
+.bar-t{position:absolute;left:0;top:0;bottom:0;background:var(--tot);border-radius:6px;transition:width .5s ease}
+.bar-s{position:absolute;left:0;top:50%;height:16px;transform:translateY(-50%);background:var(--sel);border-radius:0 4px 4px 0;transition:width .5s ease}
+.vals{text-align:right;font-variant-numeric:tabular-nums;line-height:1.25;white-space:nowrap}
+.vals b{display:block;font-size:17px}
+.vals small{color:var(--muted);font-size:13px;display:block}
+.sec-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:16px;margin-bottom:22px}
+.sec-head p{color:var(--muted);max-width:62ch;margin-top:8px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+@media(max-width:1100px){.grid3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:980px){.grid,.grid3{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,2vw,26px)}
+.card h3{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.card h3 span{font-family:"Instrument Sans",sans-serif;font-weight:500;font-size:14px;color:var(--muted)}
+.card .sub{color:var(--muted);font-size:14px;margin-top:4px}
+.alt{background:var(--track)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sel);color:var(--bg);border-color:var(--sel)}
+.diff{display:flex;flex-direction:column;gap:10px}
+.drow{display:grid;grid-template-columns:minmax(0,17em) minmax(0,1fr);gap:16px;align-items:center;font-size:15px}
+@media(max-width:600px){.drow{grid-template-columns:minmax(0,1fr)}}
+.dtrack{position:relative;height:34px}
+.dtrack .ax{position:absolute;left:50%;top:0;bottom:0;border-left:2px solid var(--muted);opacity:.5}
+.dbar{position:absolute;top:7px;height:20px;border-radius:4px;transition:width .5s ease,left .5s ease}
+.dval{position:absolute;top:0;line-height:34px;font-variant-numeric:tabular-nums;font-size:14px;white-space:nowrap;font-weight:600}
+.note{color:var(--muted);font-size:14px;margin-top:14px}
+.empty{color:var(--muted);padding:20px 0}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:nth-child(-n+2),td:nth-child(-n+2){text-align:left}
+th{font-size:13px;color:var(--muted);font-weight:500}
+#cijfers td:nth-child(2){white-space:normal;min-width:14em}
+tr.grp td{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:17px;padding-top:22px;text-align:left;border-bottom:2px solid var(--line)}
+#loctab td:nth-child(5),#loctab th:nth-child(5){text-align:left;white-space:normal;min-width:16em}
+.pos{color:var(--good)}.neg{color:var(--bad)}
+.badge{display:inline-block;min-width:2.2em;text-align:center;border-radius:6px;padding:1px 8px;font-weight:600;font-size:14px}
+.b-B{background:light-dark(#e3efe5,#20382a);color:var(--good)}.b-C{background:light-dark(#f7e2da,#3a221b);color:var(--bad)}.b-A{background:var(--sel);color:var(--bg)}.b-x{background:var(--track);color:var(--muted)}
+.tools{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:end;margin-bottom:14px}
+.tools label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:4px}
+.tools label.chk{flex-direction:row;align-items:center;gap:8px;font-size:15px;color:var(--ink);min-height:44px}
+.tools input[type=checkbox]{width:20px;height:20px;accent-color:var(--sel)}
+input[type=search],select{max-width:100%;font:inherit;font-size:16px;min-height:44px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+input[type=search]{width:11em}
+.lnk{font:inherit;font-size:15px;min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.sec-head label{max-width:100%}
+.count{color:var(--muted);font-size:14px;margin:10px 0 0}
+footer{background:var(--band);color:var(--bandink)}
+footer p{max-width:72ch;opacity:.9;margin-top:10px;font-size:15px}
+footer ul{margin:10px 0 0;padding-left:20px;font-size:15px;opacity:.9;max-width:72ch}
+@media(max-width:600px){table{font-size:14px}nav.top{position:static}html{scroll-padding-top:0}}
+</style>
+</head>
+<body>
+<nav class="top" aria-label="Hoofdnavigatie">
+  <div class="wrap">
+    <b>Groen in Nijmegen</b>
+    <a href="#overzicht">Kaart</a>
+    <a href="#eindscore">Eindscore</a>
+    <a href="#criteria">Per maatlat</a>
+    <a href="#verschillen">Verschillen</a>
+    <a href="#locaties">Locaties</a>
+    <a href="#tabel">Tabel</a>
+    <a href="#over">Over de data</a>
+  </div>
+</nav>
+
+<header class="hero band" id="overzicht">
+  <div class="wrap hero-grid">
+    <div>
+      <h1 id="titel">Biodiversiteit per stadsdeel</h1>
+      <p class="lede" id="lede"></p>
+      <div class="kpis">
+        <div class="kpi"><div class="l">Locaties in selectie</div><div class="v" id="k-n"></div><div class="d" id="k-nd"></div></div>
+        <div class="kpi"><div class="l">Eindscore B</div><div class="v" id="k-b"></div><div class="d" id="k-bd"></div></div>
+        <div class="kpi"><div class="l">Eindscore C</div><div class="v" id="k-c"></div><div class="d" id="k-cd"></div></div>
+        <div class="kpi"><div class="l">Niet beoordeeld</div><div class="v" id="k-x"></div><div class="d" id="k-xd"></div></div>
+      </div>
+      <p class="note" style="color:inherit;opacity:.75">Eindscore B en C als aandeel van de beoordeelde locaties. Niet beoordeeld als aandeel van alle locaties.</p>
+      <p style="margin-top:22px;font-size:14px;opacity:.85">Of kies hier, ook voor stadsdelen die klein zijn op de kaart:</p>
+      <div class="chips" id="chips" role="group" aria-label="Stadsdelen"></div>
+      <div class="links">
+        <button class="btn" id="alle" type="button">Alle stadsdelen kiezen</button>
+        <button class="btn" id="wis" type="button">Selectie wissen</button>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Klik op een stadsdeel</h3>
+      <p class="sub">Klik nogmaals om het uit te zetten. Je kunt meerdere stadsdelen samen kiezen. Kleur: aandeel beoordeelde locaties met eindscore C.</p>
+      <div class="mapbox" id="mapbox"></div>
+      <div class="scale" id="scale"></div>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="eindscore">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <h2>Eindscore per locatie</h2>
+        <p>Elke locatie krijgt de score van de laagst scorende maatlat: A, A, A en B wordt B; A, B, B en C wordt C. Een maatlat op n.v.t. telt niet mee. Ontbreekt een maatlat, dan is de locatie niet beoordeeld.</p>
+      </div>
+      <div class="legend"><span><i class="lg-t"></i>Geheel</span><span><i class="lg-s"></i><span class="selnaam">Selectie</span></span></div>
+    </div>
+    <div class="grid3">
+      <article class="card">
+        <h3>Verdeling eindscore</h3>
+        <p class="sub">Aandeel van alle locaties in de groep.</p>
+        <div class="rows" id="eindrows"></div>
+      </article>
+      <article class="card">
+        <h3>Welke maatlat geeft de C?</h3>
+        <p class="sub">Aandeel van de locaties met eindscore C waar deze maatlat een C heeft. Een locatie kan meerdere C's hebben.</p>
+        <div class="rows" id="oorzaak"></div>
+      </article>
+      <article class="card">
+        <h3>Eén maatlat van een B af</h3>
+        <p class="sub"><span id="bijna-n"></span> Per maatlat het aantal locaties waar alleen die maatlat een C heeft.</p>
+        <div class="rows" id="bijna"></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="criteria">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <h2>Per maatlat: A, B, C, n.v.t. en niet ingevuld</h2>
+        <p>De brede, doorzichtige staaf is het geheel; de smalle, volle staaf is de selectie. Percentages zijn het aandeel locaties binnen de groep.</p>
+      </div>
+      <div class="legend"><span><i class="lg-t"></i>Geheel</span><span><i class="lg-s"></i><span class="selnaam">Selectie</span></span></div>
+    </div>
+    <div class="grid" id="kaarten"></div>
+  </div>
+</section>
+
+<section class="band" id="verschillen">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <h2>Verschil met het geheel</h2>
+        <p>In procentpunten per maatlat. Rechts van de lijn heeft de selectie een groter aandeel in de gekozen categorie. Groen is gunstig: meer A, of minder C en niet ingevuld.</p>
+      </div>
+      <div class="seg" id="catkeuze" role="group" aria-label="Categorie">
+        <button type="button" data-cat="0" aria-pressed="true">A</button>
+        <button type="button" data-cat="1" aria-pressed="false">B</button>
+        <button type="button" data-cat="2" aria-pressed="false">C</button>
+        <button type="button" data-cat="3" aria-pressed="false">n.v.t.</button>
+        <button type="button" data-cat="4" aria-pressed="false">Niet ingevuld</button>
+      </div>
+    </div>
+    <div class="card"><div class="diff" id="diff"></div></div>
+  </div>
+</section>
+
+<section class="band alt" id="locaties">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <h2>Zoek een locatie</h2>
+        <p>Eindscore per linknummer, met de maatlat of maatlatten die de eindscore bepalen.</p>
+      </div>
+    </div>
+    <div class="tools">
+      <label>Linknummer <input type="search" id="zoek" inputmode="numeric" placeholder="bijv. 4492" autocomplete="off"></label>
+      <label>Eindscore
+        <select id="fEind">
+          <option value="">Alle</option><option value="A">A</option><option value="B">B</option><option value="C">C</option><option value="x">Niet beoordeeld</option>
+        </select>
+      </label>
+      <label>Maatlat met laagste score <select id="fMaat"><option value="">Alle maatlatten</option></select></label>
+      <label class="chk"><input type="checkbox" id="fSel" checked> Alleen gekozen stadsdelen</label>
+      <button type="button" class="lnk" id="kopieer">Kopieer linknummers</button>
+    </div>
+    <div class="card" style="padding:0">
+      <div class="scroll">
+        <table id="loctab">
+          <thead><tr><th>Link</th><th>Stadsdeel</th><th>Eindscore</th><th>Aantal C</th><th>Bepalende maatlat(ten)</th></tr></thead>
+          <tbody id="locbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <p class="count" id="loccount" aria-live="polite"></p>
+    <button type="button" class="lnk" id="meer" style="margin-top:10px">Toon meer</button>
+  </div>
+</section>
+
+<section class="band" id="tabel">
+  <div class="wrap">
+    <div class="sec-head">
+      <div>
+        <h2>Alle cijfers</h2>
+        <p>Aantal locaties en aandeel per categorie, voor selectie en geheel. Verschil is selectie min geheel, in procentpunten.</p>
+      </div>
+      <label>Maatlat <select id="tabfilter"><option value="">Alle maatlatten</option></select></label>
+    </div>
+    <div class="scroll">
+      <table id="cijfers">
+        <thead><tr><th>Categorie</th><th>Omschrijving</th><th>Selectie (n)</th><th>Selectie %</th><th>Geheel (n)</th><th>Geheel %</th><th>Verschil</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<footer class="band" id="over">
+  <div class="wrap">
+    <h2>Over de data</h2>
+    <p>Bron: RESULTATENINVENTARISATIE.csv (december 2026), met 1.159 locaties bosplantsoen en per locatie een score op 14 maatlatten van de biodiversiteitsmaatlat (Planterra, Beheeraccent en koplopersgroep). Kaart: stadsdeelgrenzen uit GEO_IND_STADSDELEN.</p>
+    <ul>
+      <li>A is de gunstigste score, C de minst gunstige. Een lege of ontbrekende score telt als niet ingevuld.</li>
+      <li>Eindscore per locatie: de laagste score van de 14 maatlatten, zoals de handleiding van de maatlat voorschrijft. N.v.t. telt niet mee; locaties met een ontbrekende maatlat gelden als niet beoordeeld.</li>
+      <li>Dood hout: A is liggend én staand dood hout, B liggend óf staand.</li>
+      <li>7 locaties hebben geen stadsdeel. Ze tellen mee in het geheel en zijn als "Stadsdeel onbekend" te kiezen.</li>
+      <li>Meerdere gekozen stadsdelen worden samengenomen als één selectie.</li>
+    </ul>
+  </div>
+</footer>
+
+<script>
+{
+const DATA = {"crit":["bloeiend_vrucht__en_zaaddragend","bosplantsoen___blad","bosplantsoen___leven_materiaal","bosplantsoen___dood_hout","diversiteit___bomen","diversiteit___bosplantsoen_struweel","gelaagdheid___verschillende_groentypen","inheems_gebiedseigen___bomen","inheems_gebiedseigen___bosplantsoen","schuil__en_nestmogelijkheden","leeftijdsopbouw_bomen","snoeibeeld___algemeen","structuur___boomkroonniveau","structuur___grondniveau"],"desc":[["Continue flora met bloei vrucht of zaad","Flora met bloei vrucht of zaad in 2 of 3 seizoenen","Flora met bloei vrucht of zaad in 1 of 0 seizoenen"],["Het blad blijft liggen","Blad wordt geruimd langs randen","Blad wordt overal geruimd"],["Grond grotendeels bedekt","Enkele open plekken","Nauwelijk levende vegetatie aanwezig"],["Dood hout aanwezig","Dood hout aanwezig","Geen dood hout aanwezig"],["5 soorten of meer","3 soorten of meer","Minder dan 3 soorten"],["8 soorten of meer","4 soorten of meer","Minder dan 4 soorten"],["3 groentypen","2 groentypen","1 of 0 groentypen"],["Meer dan 95% inheems","50-95% inheems","Minder dan 50% inheems"],["Meer dan 95% inheems","50-95% inheems","Minder dan 50% inheems"],["min. 3 categorieen aanwezig","min. 2 categorieen aanwezig","1 of 0 categorieen aanwezig"],["Alle 4 categorieen aanwezig","2 of 3 categorieen aanwezig","1 of 0 categorieen aanwezig"],["Jaarlijks 30% gesnoeid","Jaarlijks 30%-70% gesnoeid","Jaarlijks >70% gesnoeid"],["Maximaal 25m tussen elementen","25-100m tussen elementen","Meer dan 100m tussen elementen"],["Maximaal 25m tussen groenelementen","25-100m tussen groenelementen","Meer dan 100m tussen groenelementen"]],"sds":["Dukenburg","Lindenholt","Niet ingevuld","Nijmegen-Centrum","Nijmegen-Midden","Nijmegen-Nieuw-West","Nijmegen-Noord","Nijmegen-Oost","Nijmegen-Oud-West","Nijmegen-Zuid"],"locs":[[9,0,"BAACCBBABCCAAA"],[22,4,"BAABABABBABAAA"],[36,1,"BAAABCBBAAAAAA"],[44,1,"BAACBBAABCBAAA"],[73,1,"BAACBBBCBCBAAA"],[95,0,"BAACBCBBCCBAAA"],[101,1,"AAABABAABBBAAA"],[110,0,"BABCBCBAnCBAAB"],[165,9,"BBAAAAABBABAAA"],[172,0,"BAAABBBABBBAAA"],[220,1,"BABCCBBCCCBAAA"],[221,5,"BAABBCBCBBBBAA"],[232,1,"BAACCBBABCBAAA"],[257,7,"BABBCBBCBBBAAA"],[267,0,"BAACBBBCCCBAAA"],[271,0,"BAABABBABCBAAA"],[283,7,"BBABBBBBCCBABC"],[299,0,"BAABABBABBBAAB"],[320,9,"BABBABBBBABAAA"],[457,0,"BAACBBAABCBAAA"],[459,1,"BAACCBBAACBAAA"],[471,1,"BAABBBBBBBBAAA"],[481,7,"BAACBBCACCCAnA"],[501,6,"BAABBBBBABBAAA"],[553,0,"BAACBCAACBBAAA"],[588,7,"BBABBCBBBBBAAA"],[649,1,"BAABCBBAACBAAA"],[660,1,"BAACBBBCBCBAAA"],[686,8,"BABACCCABBCAAA"],[700,0,"BAACBBBBBBBAAA"],[715,0,"BAACCBBABCCAAA"],[720,0,"AAABABBBBBBAAA"],[723,1,"BAACBBBAABBAAB"],[731,1,"BAACABBACCBAAB"],[782,1,"BAACCCBACCBAAA"],[854,1,"BAACBBBBCCBAAA"],[895,5,"BAACCBBCBBBAAA"],[925,1,"BAACABBCBCBAAA"],[1002,1,"BAABABBBAABAAA"],[1048,0,"BAACCBBCBCBAAA"],[1067,0,"BAACCCCnACCAnA"],[1071,5,"BAABCCBBCCBAAA"],[1074,0,"BAACBCBAACBAAA"],[1096,0,"BBABBCBACCBAAA"],[1102,9,"BABBBCBCCABAAA"],[1114,1,"BAABCCBACCBAAA"],[1118,1,"BAACBCBCACBAAA"],[1139,0,"BAABABBBBBBAAA"],[1154,5,"BAAAACBBABBAAA"],[1175,0,"BAABABBACBBAAA"],[1186,0,"BAABABBBBBBAAA"],[1240,1,"BAABBBBABBBAAA"],[1361,0,"BAACCBBABCCAAn"],[1379,0,"BAACCBBABBBAAA"],[1394,0,"BAABABBBABBAAA"],[1447,0,"BABCBCBBCCBAAA"],[1450,0,"BAACBABBCBBAAA"],[1475,0,"BAACCCBCCCBAAA"],[1493,0,"BAABBBBBBBBAAA"],[1510,5,"BAABCBBBCBBAAA"],[1601,0,"BAABABBBAABAAA"],[1664,0,"BAABBBBABBBAAA"],[1671,1,"BAACABCBACBAAA"],[1729,1,"BAABBBBBBBBAAA"],[1793,1,"BAACBBBBCCBAAA"],[1854,9,"BAABABBCBBBAAA"],[1879,5,"BAABBBBBBBBAAA"],[1881,1,"BABCCBBCBCBAAA"],[1951,0,"BABBBCBAABBAAA"],[1973,1,"BAABABBABCBAAA"],[1983,1,"AAABAABBBBBAAA"],[2028,5,"--------------"],[2049,0,"BAACABBBACBAAA"],[2064,0,"BAABACBCCBBAAA"],[2167,1,"BAABACBBBCBAAA"],[2174,0,"BAABABBBBBBAAA"],[2199,1,"AABBAABABABAAB"],[2244,0,"BBABBBBABCBAAA"],[2346,0,"BABCBCAAACBAAA"],[2352,5,"BAABCBBABBBAAA"],[2405,0,"BAACCBBABCBAAA"],[2416,0,"BAAAABBCCABAAA"],[2432,1,"BABCBBBBBCBAAA"],[2457,1,"BAAAABBABCBAAA"],[2500,0,"BAABABBBBABAAA"],[2513,1,"BAABABBBBBBAAA"],[2514,0,"BABCBBBABCBAAA"],[2521,1,"BAAABBBBAABAAA"],[2556,0,"BAACBBBABCBAAA"],[2591,0,"BAABABBBBBBAAA"],[2710,0,"BAACACBBCCBAAA"],[2715,0,"BAACCCBAACCAAA"],[2719,1,"BAACCBBACCCAAA"],[2765,0,"BAACBBBAACBAAA"],[2768,6,"AAABBBBABnBAAA"],[2813,9,"AAABBABABABABA"],[2833,0,"BAACBBBCBCCAAA"],[2852,1,"BABCCBAABCBAAA"],[2867,0,"BAABBBBBABBAAA"],[2897,1,"BAABBBBAABBAAA"],[2931,1,"BAACBBBABBBAAA"],[2948,4,"BBABACBBABBAAA"],[2956,0,"BABAABABABBAAA"],[2981,0,"BABCABBBBCBAAA"],[2994,0,"BAABBBBAABBAAA"],[3019,0,"BAACCBBnCCCAnA"],[3022,9,"BAACACBBACBAAA"],[3031,0,"BAACCCCnBCCAnA"],[3068,1,"BAACBCBABCBAAA"],[3085,0,"BAABBBACBBBAAA"],[3095,0,"BAABABBBABBAAA"],[3148,1,"BAACCCCnCCCAnA"],[3149,1,"BAABCBBCBBBAAA"],[3151,1,"BAACBBBCBCBAAA"],[3156,0,"BAABABBAABBAAA"],[3163,7,"BBABCCBCABCAAC"],[3224,5,"BAACCCBACCCAAA"],[3245,0,"BAAAABBAABBAAA"],[3277,1,"AAABABBBBABAAA"],[3309,0,"BAACCBABACBAAA"],[3317,1,"BAACABAABBBAAA"],[3319,0,"AAABABBBCBBAAA"],[3323,6,"BAAACBAABABAAA"],[3372,5,"BAAACCBBBBBAAA"],[3402,6,"BAABCBBABBBAAA"],[3418,1,"BAABBBBBCCBAAA"],[3455,0,"BAACCCBCBCBAAA"],[3518,1,"BAACABBBCBBAAA"],[3521,0,"BAACBBBBBBBAAA"],[3570,1,"BAACCBBCCCBAAA"],[3601,0,"BAACBBBABCBAAA"],[3666,4,"AAABABBBCABAAA"],[3674,1,"BAACBBBABCBAAA"],[3705,0,"BAACABBBBCBAAA"],[3712,5,"BAAABCBCAABAAA"],[3724,0,"BAABABBAABBAAA"],[3751,4,"BAABBCBBACBAAA"],[3755,1,"BABBCCBAACBAAA"],[3779,0,"BAACACBBCCBAAA"],[3853,0,"BAACBBBBCCBAAA"],[3858,0,"BAACCBBCCCBAAA"],[3859,0,"BAACABBAACBAAA"],[3899,0,"BAAABBBABBBAAB"],[3906,1,"BAACCBBABCBAAA"],[3967,5,"BBABAABCBABAAA"],[3984,0,"BAACBCBAACBAAA"],[3993,1,"BAACBBBABCBAAA"],[4001,5,"BAABACBBACBAAA"],[4011,0,"BAABABBBABBAAA"],[4072,1,"BAACCBBACCCAAA"],[4120,1,"BAACBBBACBBAAA"],[4171,0,"BAABABBBBBBAAA"],[4190,0,"BAABACBBCCBAAA"],[4206,0,"BAAAABBAAABAAA"],[4219,5,"BAACBBBAACBAAA"],[4234,0,"BAABBBBAABBAAA"],[4248,1,"BAACABBABBBAAA"],[4312,1,"BAACBBBABBBAAA"],[4314,0,"BAACBBBBBCBAAA"],[4318,1,"BAABABBBCBBAAC"],[4348,0,"BABCCBBABBBAAA"],[4492,4,"BABBABBCBABAAA"],[4570,7,"AABBABBBBBBBBC"],[4595,1,"BAACCBCnACCAnA"],[4596,0,"BAACCBBABCCBAA"],[4624,1,"--------------"],[4664,0,"BAACCBBBACBAAA"],[4667,1,"BAACCBBAACBAAA"],[4680,7,"AABBABBABBBAAA"],[4691,1,"BAACBBBCBCBAAA"],[4702,1,"BAACBBBBCCBAAB"],[4755,4,"BABAABBBBABAAA"],[4762,0,"BAABABBBABBAAA"],[4769,1,"BAACCCBACCBAAC"],[4771,1,"BABAABBBAABAAA"],[4798,0,"BAABACBBABBAAA"],[4805,0,"BAABABABBBBAAA"],[4810,1,"BAABCBBABBBAAA"],[4815,0,"BAACABBBABBAAA"],[4826,0,"BAABCBBABCBAAB"],[4848,0,"BAABBBAACBBAAA"],[4931,0,"BAABBBBAAABAAA"],[4978,0,"BAABBBBCBBBAAA"],[4987,0,"BAABBBBBABBAAA"],[4992,0,"BAACBCBBACBAAA"],[5087,0,"BAAAACBBAABAAA"],[5149,0,"BAAAABAAAABAAA"],[5157,0,"BAABBBBBBBBAAA"],[5321,0,"BAABBCBABCBAAA"],[5325,1,"BAACCCBAACBAAA"],[5332,0,"BAABABBBABBAAA"],[5353,6,"BBBBBBBBBBBBCC"],[5365,0,"BAABBBBBBBBAAA"],[5369,0,"BAABABBAABBAAA"],[5397,1,"BAACBBBABCBAAA"],[5455,9,"BAABBBBBBBBAAA"],[5493,0,"BAABABBBBBBAAA"],[5509,1,"BAABBBBBBABAAA"],[5511,1,"BABBBCAAABBAAA"],[5520,0,"BAACCCCAnCCAAn"],[5524,0,"BAACCBCBBCBAnA"],[5581,0,"BAABABBBBABAAA"],[5612,0,"BAABBBBCCBBAAA"],[5640,0,"BABCBCBBBCBAAA"],[5647,1,"BAACCBBABCBAAA"],[5675,0,"BAABCBCABCBAAA"],[5695,1,"BAABBBCBBBBAAA"],[5703,1,"BAACCCCnACCAnn"],[5717,0,"BAACnCBCCCCAAA"],[5778,5,"BAACCCBnCCCACA"],[5849,1,"BABCCCBBCCBAAA"],[5861,9,"BAABBCBCABBAAA"],[5869,0,"BAABABBACBBAAB"],[5968,5,"BAACCCCnACCAnA"],[6017,1,"BAABBBBBCBBAAA"],[6029,0,"BAACCBBAACBAAA"],[6097,0,"BAABBBBBCCBAAA"],[6133,6,"BAABBBBAABBAAA"],[6172,8,"BAABCCBABBCAAA"],[6204,5,"BAABBBBBBBBAAA"],[6237,0,"BAACABBBBBBAAA"],[6253,0,"BAABBBBCACBAAA"],[6275,5,"BAABCBBCBBCAAA"],[6288,1,"BABCCCCCnCCAnA"],[6296,0,"BABBBBABBBBABA"],[6355,0,"BAACBCBBBBBAAA"],[6357,1,"BAAABBBABABAAA"],[6380,0,"BAABBCBBACBAAA"],[6390,1,"BAABABBBABBAAA"],[6414,0,"BABCCCBABCCAAA"],[6430,6,"BAABCCBAABBAAA"],[6450,0,"BAABCBBAACBAAC"],[6474,0,"BAABBBBBABBAAA"],[6503,0,"BAACCBBABBBAAA"],[6550,6,"BAAACCBAAABAAA"],[6589,1,"BAACCBBCCCBAAA"],[6627,7,"BBBCBCBAACBAAA"],[6632,0,"BAACABBACBBAAA"],[6646,0,"BAACBBBACCBAAA"],[6668,0,"BAABBCBAABBAAC"],[6710,1,"BAABABBCBBBAAA"],[6732,1,"BAABCBBACCBAAA"],[6758,1,"AAACABBAABBAAA"],[6791,1,"BAABABBBBBBAAA"],[6809,0,"BABBABBBABBAAA"],[6837,0,"BAACBCBCCCBAAA"],[6842,0,"BABAABBABBBAAA"],[6866,4,"BAACCCCBnCCAnA"],[6870,0,"AAACBBBAACBAAA"],[6876,1,"BABCBCACACBAAA"],[6903,0,"BAACBCBCACBAAA"],[6922,1,"BAABBBBBBBBAAB"],[6925,6,"BABBCCBABBBAAA"],[6945,1,"BAACBBBBBCBAAA"],[6948,0,"BABBABBAABBAAA"],[6980,1,"BAACCBBACCBAAA"],[6998,7,"--------------"],[7004,1,"--------------"],[7063,1,"BAACCCBCCCBAAA"],[7117,0,"BAABCCCCACCAnA"],[7132,0,"BAABBCBBBCBAAB"],[7136,0,"BAABABBBBBBAAA"],[7159,5,"BAAAACBBCBBAAA"],[7172,0,"BAABABBBABBABB"],[7208,5,"BAABCBBBABBAAA"],[7223,0,"BABBCCBAACBAAA"],[7246,0,"BAABABBBBBBAAA"],[7261,4,"BABAABBBBABAAA"],[7276,0,"BABBCCCAABBAAn"],[7281,0,"BABCBCAACCBABB"],[7295,0,"BAABABBCBBBAAA"],[7332,1,"BAABBBBBABBAAA"],[7347,1,"BAABABBAABBAAA"],[7371,1,"BAACBABACCBAAA"],[7399,7,"BABBABBBBBBAAA"],[7432,1,"BAACBBBBACBAAA"],[7443,5,"BAAABCBBAABAAA"],[7451,1,"BAABCBAAABBAAA"],[7478,0,"BABCCCCAnCCAAn"],[7496,0,"BAABCCCnACCAnA"],[7497,0,"BAAAABBABBBAAA"],[7509,1,"BAACCBBABCBAAA"],[7583,0,"BAACCBCAACBBAA"],[7587,1,"BAACBCBBBCBAAA"],[7590,1,"BAACCCAACCBAAA"],[7596,9,"AAABABBBBABAAA"],[7617,1,"BAABABBBBBBAAA"],[7630,0,"BAABBBBACBBACC"],[7672,0,"BAABBCAAABBAAA"],[7750,9,"BBAAABBBBABAAB"],[7765,1,"BAABACBCCBBAAB"],[7779,1,"BAAABCBAABBAAA"],[7844,0,"BAACCBBAACBAAA"],[7870,1,"BAACBCBBCCBAAA"],[7893,1,"BAABBCBAABBAAA"],[7943,0,"BAABCCAAACCAAA"],[7960,0,"BAACBBBBCBBAAA"],[7961,1,"BAABCBBABCBAAC"],[7976,1,"BAABCBBBBBBAAA"],[7983,4,"BAABBBBABBBAAA"],[7993,5,"BAABABBBBBBAAA"],[8010,0,"BAABBBBAABBAAA"],[8034,1,"BAACBCBAACBAAA"],[8059,6,"BBACCCAAACBAAC"],[8105,4,"BABBACBBBBBAAA"],[8116,1,"BAACBCBAABBAAA"],[8158,1,"BAACCBBABCBAAA"],[8169,1,"BAACBBBBBCBAAA"],[8172,0,"BAACABBBACBAAA"],[8187,4,"BAACCCBAACBAAA"],[8242,0,"BAABCBBCCBCAAB"],[8253,1,"BAACBCBABCBAAA"],[8304,1,"BAACCCBBCCBAAA"],[8357,0,"CnCCCCCnnCCnnn"],[8371,1,"BAACBBBBCCBAAA"],[8434,1,"BAAACBAAABBAAA"],[8443,1,"BAACCBBABCCAAA"],[8481,0,"CAACCCBACCCAnA"],[8483,0,"BAACBBBBBCBAAA"],[8488,0,"BAACBCCBABBAAA"],[8490,0,"BAABABBAABBAAA"],[8515,0,"BAABABBABABAAA"],[8519,1,"BAACCBCCCCCAnA"],[8539,0,"BAAAABBBAABAAA"],[8566,1,"BAABCBBABCBAAA"],[8577,9,"BAAAABBBBABAAA"],[8580,1,"BABBBCBAABBAAA"],[8595,1,"BAACCBBBBCBAAA"],[8604,1,"BABCBBBBBCBAAA"],[8608,5,"BABAABBBABBBAA"],[8649,1,"BAACBBBBBCBAAA"],[8711,0,"BAABBBBBCBBAAA"],[8740,7,"BABAABBBCBBAAA"],[8745,0,"BAACCCBCCCBAAA"],[8747,0,"BAACBBBBBCBAAA"],[8788,0,"BAACCBCABCCAnA"],[8817,9,"BABBBCBBBBBAAA"],[8831,0,"BAABABBBBABAAC"],[8833,5,"BABCCBBnACCAnA"],[8848,5,"BAABABBBCABAAA"],[8862,1,"BAACBBBBBCBAAA"],[8964,9,"BAABBBBAABBAAA"],[8971,0,"AAABAABBBBBAAA"],[9033,1,"BAABBBBAABBAAA"],[9138,0,"BAACBCBAACBAAA"],[9149,1,"BABBBBBABBBAAA"],[9152,0,"BAABCBBBABBAAA"],[9250,4,"BAABAABABBBAAA"],[9276,1,"BAABCCBACCBAAA"],[9281,1,"BAABABBBBBBAAA"],[9311,7,"BABAABBBBABAAA"],[9348,0,"BAABABBCABBAAB"],[9364,0,"BAAAAAAAAABAAA"],[9377,1,"BAACABBACCBAAA"],[9408,0,"BABBCCCACCCAnA"],[9416,9,"AAABBBBABBBAAA"],[9431,9,"BAABBBBABBBAAA"],[9447,0,"BAABABABBBBAAA"],[9448,0,"--------------"],[9470,0,"BAABABBBBCBAAA"],[9494,0,"BABBBCBBBBBAAA"],[9545,8,"BAAACCAACCBAAA"],[9595,0,"BAABABAAAABAAA"],[9624,7,"BAACCBBABBBAAA"],[9650,0,"BAAABBBBBBBAAA"],[9658,0,"BAACBBBCBCBAAA"],[9662,1,"BAABBBBAABBAAA"],[9675,5,"ABAAABBBCABAAA"],[9764,8,"BAABCCBACCBAAA"],[9769,0,"BAACCCBnACCAAA"],[9815,0,"BAACCBCABCBBnA"],[9845,1,"BAACBCBBACBAAB"],[9849,0,"--------------"],[9852,7,"BABABCBCBABAAA"],[9869,4,"BAABCCBAACBAAA"],[9939,1,"BAACAABACCBAAA"],[9944,5,"BAAAABBBBABAAA"],[9949,1,"BAACBBBABCBAAA"],[9958,0,"BAACBCBBABBAAA"],[9962,0,"BAABBBBBABBAAB"],[9972,0,"BAAAABBBAABAAA"],[9975,1,"BABBCCBACCCAAA"],[10049,0,"BAACBBBABCBAAA"],[10059,9,"BAABCBBABBBAAA"],[10060,6,"ABABCBBAABBACC"],[10063,9,"BAABBBBBBABAAA"],[10066,9,"BAAAABBAAABAAA"],[10073,0,"BAACCBBABCBBAA"],[10085,0,"BABBACBBCCBAAA"],[10097,1,"CAACCCCnACCAnn"],[10134,1,"BAACCCBACCBAAA"],[10147,4,"BAABBBBCBABAAA"],[10166,0,"BAABABBBABBAAA"],[10203,7,"BBBCABBCBCBAAA"],[10217,1,"BAABBBBBABBAAA"],[10233,1,"BAABABBBBBBAAA"],[10249,1,"BAABCBCABCCAnA"],[10254,9,"BAAAABBBBABAAA"],[10260,1,"BABBABBBBBBAAA"],[10304,1,"BAABACBAABBAAA"],[10393,5,"BAAAACBBAABAAA"],[10405,9,"BAACCBCnBCCAnA"],[10421,0,"BAABABBBBBBAAA"],[10444,0,"BAABCBBABBBAAB"],[10450,1,"BAABABBABBBAAA"],[10465,1,"BABBABBCBBBAAA"],[10543,0,"AAABABBBABBBAA"],[10554,4,"BAABABBBBABAAA"],[10576,1,"BAACCBBACCBAAA"],[10593,1,"BAACCBBABCBAAA"],[10604,1,"BAACBBBABCBAAA"],[10606,0,"BAABABBCBBBAAA"],[10614,1,"BAABABBBBBBAAA"],[10616,1,"BAACCBBACCBAAA"],[10631,0,"BAABACBBABBAAA"],[10654,0,"BAABCCBCABBAAA"],[10695,1,"BAACCCCnCCCAnA"],[10804,0,"BAABABBAABBAAA"],[10883,5,"BAABCCBAACCAAA"],[10946,0,"BAACCCCnCCCAnA"],[10960,0,"BABBABBBCBBAAA"],[10964,0,"BABBCCBAACBAAA"],[10977,0,"BAAAACBCCABAAA"],[10982,1,"BAACBBBACCCAAB"],[11048,0,"BAAABBBBBBBAAA"],[11062,1,"BAACCBBABCBAAA"],[11085,5,"AAABBBBABBBAAA"],[11096,1,"BAACBBBAACBAAA"],[11100,1,"BAABBBBAABBAAA"],[11128,0,"BAABBBBBCCBAAA"],[11133,0,"BAABBBBBCBBAAA"],[11142,0,"BAACBBBABBBAAA"],[11160,0,"AABBBBBABBBBAB"],[11186,0,"BAABBBBBABBAAA"],[11187,0,"BAABABBAABBAAA"],[11195,9,"BBAAABBBBBBAAA"],[11202,0,"BAACBCBBBCBAAA"],[11205,1,"BAABBBBABBBAAA"],[11211,1,"BAABBBBABBBAAA"],[11217,6,"AAABCBAAABBABB"],[11224,0,"BABBCCBBBCBAAA"],[11347,9,"BAAAABBBBBBAAA"],[11387,1,"BAACCCBACCCAAA"],[11389,5,"BAABABBBAABAAA"],[11401,0,"BAAAABBBBABAAA"],[11410,1,"BAACABBCACBAAA"],[11411,1,"BABBACBABBBAAA"],[11414,0,"BAABAAABBABAAA"],[11420,1,"BAACBBBBBCBAAA"],[11435,5,"BAACBBBCBBBAAA"],[11442,1,"BAACCBCnCCCAnB"],[11544,0,"BAABBCBAABBAAA"],[11595,0,"BAACBCBACCBAAA"],[11603,0,"BABBACBAABBAAA"],[11611,0,"BAABBCBAACBAAA"],[11677,1,"BAACBBBAACBAAB"],[11679,1,"BAACBCBBACBAAA"],[11717,1,"BAACABBCACBAAA"],[11725,0,"BAABBBBABBBAAA"],[11726,0,"BABBABBBABBAAA"],[11806,0,"BAABBBBAACBAAA"],[11822,1,"BAACCBBAACBAAA"],[11829,0,"BAABBBBABCCAAA"],[11843,4,"AAAAABBBBABAAA"],[11860,1,"BAABCBBAABBAAA"],[11922,5,"BAABCBBABBCAAA"],[11994,0,"BAACBBBCBBBAAA"],[11996,0,"BAACBBBBCCBAAA"],[12054,6,"BAABCBBAABBAAA"],[12062,4,"ABBBABBBBABAAA"],[12078,7,"BAABABBACCBAAA"],[12096,7,"BAACABBBCCBBAA"],[12179,6,"nAABCBBnAABAAA"],[12269,9,"BBBBCBBCBBCAAB"],[12305,9,"BBBBBBBCCABAAB"],[12310,0,"BABBBBBCBBBAAA"],[12348,0,"BABCBBACBBBAAA"],[12501,5,"BAACBCBACCBAAA"],[12579,4,"BAAAABBBBABAAA"],[12640,9,"BAABBBBCCCBAAA"],[12672,9,"AABBBCBCBABAAA"],[12679,5,"BAABBBBACBBAAA"],[12688,9,"ABBCCBBCBBCAAA"],[12811,5,"BBBBBBBBBBBAAA"],[12882,9,"BABBABBBCBBAAA"],[12952,4,"BAABBCBCCBBAAA"],[13006,1,"BAACCCCCACBBAA"],[13027,9,"BAAAACBABABAAA"],[13051,0,"BAABABBBABBAAC"],[13083,0,"BAACCCCACCCAnA"],[13099,0,"BABBCCCAACBAAA"],[13106,4,"BABBCBBCBBBAAA"],[13218,0,"BAAABBBBABBAAA"],[13268,1,"CAACCCCnnCCAnn"],[13353,0,"BAACABBBBBBAAA"],[13408,5,"BAABABBBBBBAAA"],[13487,7,"BAABABBBCBBAAA"],[13509,7,"CACCCCCnnCCnnn"],[13986,1,"BAABACBBBBBAAA"],[14006,1,"BAABCBBACCCBAA"],[14013,1,"BAACCBCnCCCAnA"],[14060,1,"BAACABBBCCBAAA"],[14080,1,"BAACBBBBCCBAAA"],[14192,5,"CABACCCBnBBAAn"],[14217,5,"CABABCCBnBBAAn"],[14243,5,"CABABCCBnBBAAn"],[14287,5,"CABACCCBnBBAAn"],[14291,0,"BAAABCBAABBAAA"],[14292,5,"BAABBBBBCABAAA"],[14325,5,"BAABABBABBBAAA"],[14457,6,"ABAABBBAABBAAA"],[14571,7,"AABAAAABBABAAA"],[14669,0,"BAACCBBAACCAAC"],[14737,0,"BABBCCCAABBAAA"],[14740,0,"BAACBBBBABBAAA"],[15093,6,"AAABCAAABBBABA"],[15179,6,"AABAABBABABAAA"],[15219,6,"BABBBCBACBBAAA"],[15287,0,"BABBBCBACBBBAA"],[15294,0,"BAABABBBABBAAA"],[15298,0,"BABBBBBABBBAAA"],[15356,0,"BAABBBBABBBAAA"],[15385,5,"BAABBBAABABAAA"],[15412,5,"BAAACBBAABBAAA"],[15539,0,"BABCCCCAnCCAAn"],[15542,0,"BAAABBBABABAAA"],[15552,0,"BAABABBBABBAAA"],[15557,0,"BAABABBABBBAAA"],[15560,0,"BAABCCBBCABAAA"],[15561,0,"BAAAABBBBABAAA"],[15573,0,"BABBBCBAACBAAA"],[15575,0,"BAABBBBACBBAAA"],[15577,0,"BAABBBBABBBAAA"],[15581,0,"BAACBBBABCBAAA"],[15591,0,"BAABACBAABBAAA"],[15598,0,"BAAAABBCAABAAA"],[15611,0,"BAABCBBAABBAAA"],[15621,0,"BAABBBBAABBAAA"],[15635,0,"BAABnCCnCBCAAA"],[15669,9,"BAABBCBAAABAAA"],[16095,1,"BAACACBBABBAAA"],[16178,0,"BAABCBBABCBAAA"],[16230,1,"BAABABBBBBBAAA"],[16252,0,"BAACBBBACCBAAA"],[16253,0,"BAACBBBAACBAAA"],[16545,0,"BAAABBBBCABAAA"],[16547,0,"BAACCCCnCCCBnA"],[16555,0,"BAABBBCCABBBAA"],[16559,0,"BABBCCCBBCBBAA"],[16560,0,"BAABBCBCABBAAA"],[16568,0,"BAAAABBBABBAAA"],[16574,0,"BAAAABBBAABAAA"],[16700,0,"BAACCBBACCBAAB"],[16710,9,"ABACCBBACBCAAC"],[16827,5,"AAAABBABBABAAA"],[16887,9,"BBBCCBBCBBCAAA"],[16898,9,"BAABBCBCBBBAAA"],[16910,1,"BABCCBBACCBAAA"],[16973,1,"BAABAACBBABAAA"],[16992,1,"BAABCBBABBBAAA"],[16994,1,"BAABBBBABCBAAA"],[17094,1,"BABCCBBCCCBAAB"],[17144,1,"BAABBBBABBBAAA"],[17150,5,"BAABBBABBBBAAA"],[17158,5,"BABBAAABBABAAA"],[17195,5,"BAABBBBAACBAAA"],[17258,9,"BAAAABBBBABAAA"],[17440,0,"BAABABBBBABAAA"],[17453,0,"BAAAABBBAABAAA"],[17528,7,"BABBABBABBBAAA"],[17703,9,"BAABBBBCBBBAAA"],[17823,1,"BAABCBBACCCAAC"],[18013,6,"BABACCBBAABAAA"],[18099,0,"BAABABBBBBBAAB"],[18135,0,"BAACCCBACCBAAA"],[18142,0,"BABBAABBBABAAA"],[18145,0,"BAACCBBAACCAAA"],[18147,0,"BAABACBBACBAAA"],[18150,0,"BAABABBBABBAAA"],[18168,5,"BAABBBBBCBBAAA"],[18211,0,"BAABABBBCBBAAA"],[18215,0,"BAACACBBBBBAAA"],[18218,0,"BAABABBBBABAAA"],[18229,0,"BAACBCBCCCBAAA"],[18234,0,"BAABCCBnBCCAnA"],[18243,0,"BAABABBBBBBAAA"],[18394,0,"BABCBCBAACBAAA"],[18395,0,"BAABABBABCBAAA"],[18396,0,"BAACBCBBACBAAA"],[18397,0,"BAACCCBBCCBAAA"],[18399,1,"BAABBBBBBBBAAA"],[18401,1,"BAABBBBBBCBAAA"],[18412,1,"BAACBCBACCBAAA"],[18430,0,"BAACBCBBACBAAA"],[18435,0,"BAABBBBABBBAAA"],[18437,0,"BABCBBBACCCAnA"],[18438,0,"BAABBBBACBBAAA"],[18441,0,"BABBBBBABABAAA"],[18450,0,"BAABBBBABBBAAA"],[18467,0,"BAABAABBCCBAAA"],[18469,0,"BAACBBBCCCBAAB"],[18477,0,"BAACBBBABCBAAA"],[18478,0,"--------------"],[18482,1,"BAABABBBBBBAAA"],[18500,0,"BAACCCBCBCBAAA"],[18506,0,"BAACBBBABCBAAA"],[18532,0,"AAACABBBCBBAAA"],[18545,0,"BAACBBBBBBBAAA"],[18548,0,"BAABCBBABCCAAA"],[18559,0,"BAACBCBCCCBAAA"],[18642,0,"BAACCBCnBCCBnA"],[18718,0,"BABBACBBABBAAA"],[18721,0,"BBBCBCBAABBAAA"],[18837,1,"BAABABBBABBAAA"],[18841,1,"BAABBBBABBCABB"],[18992,0,"BAACBBBAACBAAA"],[19102,1,"AAABBBBACBBAAA"],[19175,5,"BAABBBBBBBBAAA"],[19398,9,"BBACCCBCACCAAA"],[19487,9,"BBACCBBCCCBAAA"],[19529,1,"BABABBBACBBAAA"],[19530,1,"BAABABBBBCBAAA"],[20037,5,"BAAAABBBBABAAA"],[20122,0,"BABBBBBBBCBAAB"],[20726,1,"BAACCCCnCCCAnA"],[20727,1,"BAABCBBACBBAAA"],[20751,1,"BAACBBBACCBAAB"],[20870,1,"BAABABBABBBAAA"],[20893,4,"--------------"],[20968,4,"AAAAABBCBABAAA"],[20978,5,"BAABBCBCCBBAAA"],[20979,5,"BAABACBBCBBAAA"],[21006,5,"BAABCCBAACCAAA"],[21287,9,"BABBABBABABAAA"],[21289,1,"BAABABBBBBBAAA"],[21523,5,"BAABBCBBCCBAAA"],[21714,4,"BACAACBBABBAAB"],[21750,5,"AAABBABBBABAAA"],[21831,5,"--------------"],[21869,9,"BABBABBBBBBAAA"],[21998,0,"BAACABBBCCBAAA"],[22318,5,"BAACCBBCCBBAAA"],[22343,1,"BAABCBBAABBAAA"],[22522,1,"BAACCBBACCBAAA"],[22524,1,"BAACCBBACCBAAA"],[22659,7,"BAABBBAACABAAA"],[22660,7,"BABABBAACABAAA"],[22668,7,"ABBABBBBBABAAA"],[22696,5,"BAABBBBABBBAAA"],[22777,1,"BABCBCCCCCCAnA"],[22820,7,"BBBCAAABBBBBAA"],[23011,7,"BBBBCCBBBBBABB"],[23015,4,"AAAAABBBBABAAA"],[23303,4,"BBBCCCBACCCAAA"],[23364,1,"BAACBCCBCCCAnA"],[23438,0,"BAABABBABBBAAA"],[23647,1,"BAABABBBBBBAAA"],[23682,7,"BABABBBBAABAAA"],[23700,1,"AAABBBBBABBAAA"],[23701,1,"BAABBBAABBBAAA"],[23710,1,"BAACBBBBBCBAAA"],[23711,1,"BAACCBBAACBAAA"],[23776,5,"BAACCBCnACCAnA"],[23782,1,"BAACBBBAACBAAC"],[23855,0,"BAACBBBABBBAAA"],[23966,1,"BAACABBABCBAAA"],[23987,0,"--------------"],[24164,0,"BAAAABBABABAAA"],[24199,1,"BAACCBBBBCBAAA"],[24204,1,"AAABBBBAABBAAA"],[24244,0,"BAACCCCCCCCAnA"],[24282,7,"AABAABBBBABAAA"],[24287,7,"BBBCBCBACBBAAA"],[24336,0,"BAACCCCACCCAnA"],[24338,0,"BAACBBBABCBAAA"],[24453,1,"BAACBBAAACBAAA"],[24454,1,"BABCCCCAnCCAnA"],[24548,0,"BAACCCCAACCAAA"],[24800,8,"ABBBABBCCABAAA"],[24816,0,"BAACCBCACCCAnA"],[24850,1,"BABCBBBACCBAAA"],[24851,1,"BABBBBBCCBBAAA"],[24914,1,"BAACBBAAACBAAA"],[24998,0,"--------------"],[25057,0,"BABBCCBCBBBAAA"],[25058,0,"BAABABABBBBAAA"],[25197,7,"BBBCCBAAABBAAA"],[25198,7,"BBBABCBBCABAAA"],[25199,7,"BBABCCBCCBBAAA"],[25200,7,"BBAnCCBACBBAAA"],[25201,7,"BBBBCBAAnBBAnC"],[25264,5,"CAABCCCAnCCAAn"],[25283,9,"BAABBBBCBBBAAA"],[25542,7,"ABABABBBBBBAAA"],[25776,5,"BABBCCBBACBAAA"],[25873,5,"BAABBCBACBBAAA"],[25926,7,"BBBAABAAAABAAA"],[26092,6,"AAAABBABAAAAAA"],[26161,0,"BAABACBAABBAAA"],[26162,0,"BAACCCBAACCAAA"],[26196,7,"ABBBBBAABBBAAA"],[26432,7,"BABCBBBBBBBAAA"],[26434,7,"BABBBBAABBBAAA"],[26469,1,"AAACBBBBBCBAAA"],[26487,0,"BAACBBCABCCAAA"],[26492,0,"--------------"],[26527,0,"BAACCCCAACCAnA"],[26528,0,"BAACCBCnACCAnA"],[26530,0,"BAACBBCABCCAnA"],[26540,1,"BABCBBBBBCBAAA"],[26545,7,"AABBABBCBABAAA"],[26553,7,"BABBBBCBACBAAA"],[26597,1,"BAACACBAABBAAA"],[26616,0,"BAACCCCCCCCAnA"],[26631,7,"ABBBBCBBCBBAAA"],[26632,7,"BBBCCCBBCCBAAA"],[26665,1,"BAACCCBABCBABC"],[26903,7,"BBACBBBABCBAAA"],[27598,1,"BAACABBCBCBAAB"],[27607,1,"BABCBCBBBCBAAA"],[27608,1,"BABBACBCBBBAAA"],[27619,1,"BAACBBBACCBAAA"],[27620,1,"BABCBBBCACBAAA"],[27646,6,"BAABCCBAABBAAA"],[27647,6,"BAABCBBAACCAAA"],[27649,6,"AAABCBBAABCAAA"],[27650,6,"CAACCCBnCCnAnA"],[27651,6,"AAAACBAAABCAAB"],[27652,6,"BAACCBBAACBBAB"],[27669,6,"BAABCBBBABCAAB"],[27726,6,"AAABCBBABBBAAA"],[27969,1,"BBACCBBACCCAAC"],[27996,1,"BAACBBBBCCBAAC"],[28005,1,"BABBBBBBCCBAAA"],[28042,0,"BAACBBBABCBAAA"],[28054,6,"--------------"],[28094,4,"BBBCCCBABBCAAA"],[28137,0,"BAAAABBAAABBAA"],[28419,0,"BAACCBCACCCAnA"],[28433,0,"BAACCBAABCBAAA"],[28764,1,"BAACBBBBACBAAA"],[28781,1,"AABCBABCCCBAAA"],[29312,5,"BABBCCBCBCBAAA"],[29371,0,"BAACBBBABCBAAA"],[29372,0,"BABCBCBABCBAAA"],[29450,5,"BBACCCCnBCCAnA"],[29452,1,"BAABABBBAABAAA"],[29833,6,"BAABCBAABBCAAA"],[29834,6,"BAAACBAAAABAAA"],[29835,6,"BAABCBBAABCAAA"],[29901,5,"BAACCCCABCBAnA"],[29940,1,"BAACCCBAACBAAA"],[29951,1,"AAAAAABCBABAAA"],[30074,9,"BAABCCBAACBAAA"],[30093,6,"AABABCACCABBAA"],[30510,5,"BABBBCBBCBBAAA"],[30524,5,"BAAACCAABBBAAA"],[30587,4,"--------------"],[30761,6,"BABABBBAAABAAA"],[30955,0,"AAACBABBCCBAAA"],[31267,1,"BAACCCBCCCBAAA"],[31301,4,"BABACCBCBBBAAA"],[31304,0,"BAACBBCBBCBAAA"],[31316,0,"BAACCCBAnCBAAn"],[31317,0,"BAACCCCAnCBAAn"],[31318,0,"BAACCCBAACCAAA"],[31319,0,"BAACCCCAnCCAAn"],[31338,5,"BAABBCBBBBBAAA"],[31376,5,"BAACCBBABCCAnC"],[31391,0,"BAABABBBAABAAA"],[31423,5,"BAACCBAABBCAAA"],[31559,0,"BAABABBBBABAAA"],[31565,9,"BAACCBBAABCAAB"],[31674,0,"BAABCBBABBBAAA"],[32473,9,"BAABBBBCCBBAAA"],[32492,1,"BAABBBBBCBBAAA"],[32675,4,"BACBACCBBBBAAA"],[32676,4,"--------------"],[32989,5,"CABBCCCBnBBAAn"],[33235,5,"BAABBBACCBBAAA"],[33236,0,"BAACCBCCBCCAnA"],[33834,7,"BAABBCBBCBBAnC"],[34068,7,"BAABBCBBCABAAA"],[34220,7,"ABBCBAAACBBAAA"],[34235,0,"BAACCCCAACCAnA"],[34307,5,"BAABCCCAnCBAAn"],[34470,0,"BAACBCBCBCBAAA"],[34500,1,"BAABABBBCBBAAA"],[34541,3,"--------------"],[34554,1,"BAAAABBBBABAAA"],[34635,7,"BAABABABBBBAAA"],[34706,1,"--------------"],[34868,0,"BAAAABBABBBAAA"],[35012,1,"BABBBBBBBCBAAA"],[35135,0,"BAACABBBABBAAA"],[35169,4,"BBBCBCBCCCBAAA"],[35657,9,"--------------"],[35755,7,"BAABABABBBBAAA"],[35921,4,"CABCBCBAnBBAAA"],[36010,6,"--------------"],[36052,3,"BBBABCBBBBBAAA"],[36142,0,"BABCBCBACCBAAA"],[36638,1,"BAACCBBACCBAAA"],[36648,7,"ABACCCBBBCBBAA"],[36711,0,"BABBBCBAABBAAA"],[37271,0,"BAABAABBBBBAAA"],[37308,0,"BAAABBBAABBAAA"],[38162,7,"BABBABBABABAAA"],[38514,1,"--------------"],[38631,1,"BAABABBCBBBAAA"],[38910,1,"BAABABBABCBAAA"],[38971,1,"--------------"],[39000,1,"BAABABBBBABAAA"],[39986,0,"--------------"],[40354,0,"BAABBBBABBBAAA"],[41351,9,"BBABBCBABBBAAA"],[42657,1,"BAABABBBBABAAA"],[42701,1,"BAACABBBBBBAAA"],[42838,0,"BABBBBBBBBBABA"],[43031,1,"BAABCBCBCBCAAA"],[43260,0,"BBACABBBABBAAA"],[43357,0,"BAACCCCnCCnAnA"],[43611,0,"BABCCCAACCBABB"],[43892,9,"BAABBBBCBBBAAA"],[44840,6,"--------------"],[45426,5,"BAACCBBABCBAAA"],[45849,1,"BABBBBABBBBAAA"],[46427,5,"BAABBBBBBBBAAA"],[46485,6,"ABABABBAACBACC"],[46515,0,"BABBBBBBBBBABA"],[46632,6,"BAABCBBCABCABB"],[46642,0,"CAACCCCnACCCnA"],[46838,6,"BAABBCAAABBAAA"],[46866,0,"BAACABBBACBAAA"],[46929,1,"BAACBBBACCBAAA"],[47048,4,"BBACABBBABBAAA"],[47052,0,"--------------"],[47067,0,"BAAAABBBBABAAA"],[47691,1,"BAACCBBABCBAAA"],[47999,9,"BAACCCBCACBAAA"],[48007,4,"AAABABBBBBBAAA"],[48015,1,"BAAABBBAAABAAA"],[48607,1,"BAACCCCnCCCAnA"],[48661,9,"BAACCBBCACCAAA"],[48898,6,"--------------"],[49025,1,"BAACCCBAACBAAA"],[49102,4,"BABAACBBBABAAA"],[49965,0,"--------------"],[50103,5,"BAACCBBnBCCAnA"],[50275,5,"CAABCCCAnCCAAn"],[50399,0,"BAACBCAACCCAAA"],[50402,0,"--------------"],[50403,0,"--------------"],[50438,0,"BABCBCBAnCBABA"],[50529,6,"BAABCBACABCAAA"],[50647,7,"--------------"],[51167,1,"BAABBBBBACBAAB"],[51604,6,"BAABCCBACCCABA"],[51611,6,"AAACBBABACCAAA"],[52356,5,"BAABCCBBABBAAA"],[52358,5,"BAABBCBBBBBAAA"],[52368,5,"BAACCBCnACCAnA"],[52393,9,"BAACCBAABCBAAA"],[52394,9,"BAACCBACBCBAAB"],[52401,1,"BAABABBABBBAAA"],[52402,1,"BAABABBABBBAAA"],[52407,0,"BAABABBBAABAAA"],[52411,0,"BABBBBBBBBBABA"],[52663,6,"BAABCBBBACBAAA"],[52776,1,"BAAAABBBBABAAA"],[52792,6,"BAABCBBAACCAAA"],[52917,1,"BAABBBBCBBBAAA"],[53317,9,"BAACCCCnCCnAnA"],[53567,0,"BAABABBBABBAAA"],[53974,9,"BAABBCBBnCBAAA"],[54977,0,"BAABABBBABBAAC"],[55846,6,"BABBBCAAABBAAA"],[55905,0,"BAACBCBBABBAAA"],[55934,0,"BAABCCBAACBAAB"],[55939,5,"BAACCABABCCAAA"],[55944,5,"BAACCCCnBCCAnA"],[56029,0,"BAABABBBBBBAAB"],[56033,7,"BABBBCBBCBBAAA"],[56200,0,"BAACCCCACCCAnB"],[56359,1,"BAABBBBABBBAAC"],[56394,0,"--------------"],[56400,0,"BAACBBBBBCBAAB"],[56496,5,"BAABBBBABBBAAA"],[56739,5,"BAABBCBCABBBAA"],[56740,5,"BAABBCBCABBAAA"],[56804,7,"BAAAABAABABAAA"],[57107,0,"BAACBBBBCCBAAC"],[57108,0,"BAACABABBCBAAA"],[57119,6,"BAABCCBBACCAAA"],[57146,6,"BAABCCBAACCAAA"],[57157,6,"BAABCCAAACBAAA"],[57578,4,"BAABCBAAABBAAA"],[57695,0,"BAABCBBABBCAAA"],[57708,5,"BAACBBBBCBBAAA"],[57739,4,"BBBABCBCBBBAAA"],[57956,4,"AAACCCBBnCCAAA"],[57957,4,"BAABBBACBBBAAA"],[58031,9,"BAABBBAABBBAAA"],[58084,4,"BABBBCBABBBAAA"],[58085,4,"BABBCCBBBCBAAA"],[58283,6,"AAABCBBAABBAAA"],[58285,6,"AAABBBAAABBAAA"],[58287,6,"AAAABBAAAABAAA"],[58429,0,"BAABBBBABBBAAA"],[58502,1,"BAABACBCBBBAAA"],[58570,0,"BAACBBBCBCBAAA"],[58673,1,"BAABCBBABABAAA"],[58749,6,"BAACCBAABCCAAA"],[58750,6,"BAACCBAAACCAAA"],[59126,0,"BAACBBBACCBAAA"],[59211,0,"BAABBCBAABBAAA"],[59258,7,"BBBBCCBACBBAAA"],[59556,5,"BAABCBBABCCAAA"],[60004,2,"BAACCBBAACCBAA"],[60005,2,"BAABCCBAACCBAA"],[60006,2,"BAABBCBCBABAAA"],[60013,2,"BAACCBBCACCAAA"],[60014,2,"BAACCCCnACCAnA"],[60016,2,"BAABBBBCBABAAA"],[60079,6,"BAAAABBABAAAAA"],[60112,4,"BABCBBAABABAAC"],[60751,0,"BAABABBBBABAAA"],[61037,0,"BAABBBBBCCBAAA"],[61158,6,"BBABCCAAABCACC"],[61441,0,"BAABCBBABCBAAA"],[61635,6,"BAABCBBAACCAAA"],[61664,6,"BAABBBAAABBAAA"],[61694,6,"BAACBBAABCBAAA"],[61697,6,"BAABCBBAACCAAA"],[61751,6,"AAABABABBBBAAA"],[61756,4,"BAACCBAACnCAAC"],[61757,4,"BAACCCBBCCCAAC"],[61915,1,"BAAAABBABBBAAB"],[61927,4,"BBABCCBACBBAAA"],[61947,4,"BBBCCCCnBCnAnA"],[62412,0,"BAABBBBBBBBAAA"],[62570,0,"BAABBBAACBBAAA"],[62602,0,"BAABABBCBBBAAA"],[62767,6,"BAACCBACACBAAA"],[63006,6,"CAACCCBABCBAAn"],[63096,1,"BAABBBBACBBAAA"],[63435,6,"--------------"],[63450,6,"BAACCCABACCAAA"],[63533,0,"--------------"],[63554,6,"BAABCBBBACCAAA"],[63746,6,"CnnBCCCnnCCAnn"],[63753,6,"BAACCBAAACCAAA"],[63758,6,"AAACCBBAABCAnA"],[63777,6,"BnAnnnCnnCnAAA"],[64033,6,"BAAACCACABCAAA"],[64260,6,"CAACCCCBnCCAnn"],[64298,6,"BnAnnnCnnCnAnA"],[64712,6,"--------------"],[64866,6,"BACCCCBAnCCAAA"],[64940,6,"AAABCBABABCAAA"],[64958,0,"BAACCCBCCCBAAB"],[65002,0,"BAACCBBCACBAAA"],[66753,7,"BAAABCBABABAAA"],[67196,1,"BBACBBCBCCBAnA"],[67933,4,"BAACCCBCBBBAAA"],[67958,6,"BAACCCBAABCAAA"],[67962,6,"--------------"],[67967,6,"--------------"],[67973,6,"BBABCCCnnCCAnC"],[68138,6,"BAACCBCnACCAnA"],[68139,6,"BAABCBBAACCAAA"],[68142,6,"BAABCBBAACCAAA"],[68326,5,"BAACCBAABCCAAA"],[68328,5,"BAABACBBABBAAA"],[68473,1,"BAACCCBACBBBAA"],[68589,5,"BAACCCBACCCAAA"],[68781,1,"BAABBBBABBBAAA"],[68803,0,"BAACBBBBCCBAAA"],[68808,8,"BABBCCBACACAAA"],[68934,6,"BAACCCBAACCAAA"],[68935,6,"BAACCCBAACCAAA"],[68936,6,"BAACCCBAACCAAA"],[68941,6,"BAACCCBAACCAnA"],[68944,6,"BAACBCAAACCAAA"],[69139,1,"BAACCCCACCCBnA"],[69471,1,"BAAABBBBCCBAAA"],[69720,4,"BAACBBBABCBAAA"],[69732,6,"AAABCBABABBAAA"],[69836,0,"BABCCCCnCCCBnA"],[69926,6,"BABCCCBnACCACC"],[69968,6,"nAACCBCnACCAnC"],[70100,0,"BAACBCBAACBAAB"],[70288,9,"BAACCCCnACnAnA"],[70451,6,"BAABCCCnACnAnC"],[70516,0,"BAAAABBCBBBAAA"],[71103,6,"BAABBCBACBBAAA"],[72388,1,"BAACABBBCCBAAA"],[72694,1,"BAACCCCAnCCAnn"],[72718,0,"BAACBBBBACBAAA"],[72750,4,"BAACCCBCACCAAA"],[73197,0,"CABCCCCAnCCAAn"],[73198,0,"BAAABCBBABBAAB"],[73227,6,"BBABBBAAABBACC"],[73235,0,"BABCABBAABBAAA"],[73243,7,"BBACCBBnBCBACC"],[73265,4,"BAABCCBABCCAAA"],[74719,9,"BAACCCBnCCCAnA"],[74721,5,"BAACCBAnACBAAA"],[74724,9,"BAACCCBnCCCAnA"],[74725,9,"--------------"],[74727,9,"BAACCCBnCCCAnA"],[74729,9,"BAACCCCnCCCAnA"],[74734,5,"--------------"],[75052,6,"--------------"],[75468,0,"CABCCCCnnCnAnA"],[75473,6,"BAAACBBAACCAnA"],[75475,0,"BAACBBBBBCBAAC"],[75645,1,"BABBCCCCBBCAAA"],[75876,6,"AAACCBBAACCAnA"],[75877,6,"BAACBBAAABBAAA"],[75924,1,"BACCCCBCnCBAAn"],[75925,4,"BAACBBBBABBAAA"],[75936,6,"BAAACCACAABAAA"],[75941,6,"BAABCCBBBBBAAA"],[75942,6,"BAAACCBACABAnA"],[75950,7,"BABBCBBABBBAAA"],[76180,0,"BAACBCBBACBAAA"],[76204,1,"BABCCBCnACCAnC"],[76205,1,"BAACCBCnACCAnC"],[76208,1,"BAACCCBnACCAnC"],[76209,1,"BAACCBBnACCAnC"],[76210,1,"BABCCCCCnCCAnn"],[76211,1,"BABCCBCBBCCAnC"],[76212,1,"BAABCBBnBCCAnB"],[76218,2,"BAACCBCnACnBnA"],[76236,4,"BABBBBABBBBAAA"],[76275,7,"BABBCCBnBBBAnC"],[76283,9,"BAACCBCnACnAnA"],[76298,6,"BAABnCBnnCCABB"],[76299,6,"BAABCCBnACCAnB"],[76300,6,"BAACCCBnACCAnB"],[76302,9,"--------------"],[76303,9,"--------------"],[76304,9,"--------------"],[76319,6,"--------------"],[76320,6,"--------------"],[76322,6,"BAABBCBBCBBAAA"],[76323,6,"BAABBBBACBBAAA"],[76324,6,"--------------"],[76325,6,"BAABCCBABBBAAA"],[76327,6,"BAABBBAABBBAAA"],[76354,9,"--------------"],[76462,6,"BACBCCBAACCnCC"],[76474,0,"BnACCCCnnCCAnn"],[76491,6,"--------------"],[76503,6,"--------------"],[76579,0,"BABBABBBABBAAA"],[76583,0,"BAAAACBBABBAAA"],[76596,6,"--------------"],[76704,6,"BnACCCBnACCAnA"],[76720,6,"--------------"],[76774,9,"BAAABCBBABBAAA"],[76829,4,"BAABBBAABBBABA"],[76918,1,"BAACCBBBBCBAAA"],[76944,0,"BABCCCBAACBAAA"],[77246,1,"BAACBCABCCBAAA"],[77271,4,"BAACBBCAACCAnA"],[77273,4,"BnACCCBnACCAnA"],[77274,4,"BnACCCCnnCCAnA"],[77275,4,"BAACCCCnACCAnA"],[77277,4,"BnACCCCnACCAnA"],[77280,4,"BAACCCCnACCAnA"],[77282,4,"BAACCCCnACCAnA"],[77284,4,"BAACCCCnACCAnn"],[77285,4,"BAACCCCnACCAnA"],[77309,4,"AAACCCAAACCAAA"],[77311,4,"AAAACBAAABCAAA"],[77312,4,"AAACCBBAACCAnA"],[77313,4,"AAABCBAAABCAAA"],[77316,4,"BAACCBAABCBAAB"],[77344,0,"AAAAABBBBABAAA"],[77679,5,"--------------"],[77680,5,"--------------"],[77681,5,"--------------"],[77682,5,"--------------"],[77683,5,"--------------"],[77684,5,"--------------"],[77685,5,"--------------"],[77959,6,"BAABBBAABBBAAA"],[78059,5,"BABCCCBAACCAnA"],[78072,1,"BAAAABBCBABAAA"],[78099,4,"BAABCBCnACCAnA"],[78100,4,"BABACCBnCCCAnA"],[78103,4,"BAACCBBCACCAnA"],[78114,4,"BABACCCnnCCAnA"],[78124,5,"BAACCCBAACCAnA"],[78125,5,"BABCCBBAACCAnA"],[78127,5,"BABCCCBAACCAnA"],[78151,4,"AAABABABBBBAAA"],[78152,4,"BAACCCBnCCCAnA"],[78167,0,"BAABBCBACBBAAA"],[78300,6,"BABBBCBACBBAAA"],[78301,6,"BAABCBAABBBAAA"],[78319,0,"BAACCBCnACCAnA"],[78321,0,"BAACCCBABBBAAA"],[78336,0,"BAACBBBACCBAAA"],[78748,7,"ABBBCBABACBACC"],[78750,7,"BBABCBCABCCBAA"],[78759,5,"BBBCCCBBACBAAA"],[78803,6,"--------------"],[78852,7,"BAACCCnBACCACB"],[78902,7,"BAABBBBBCCBAAA"],[78939,5,"BBBCCBAABCCAAA"],[78972,0,"BAACCCBACCCAAA"],[78974,0,"BAABCCCnACCAnC"],[78981,1,"BAACCBCBBCCAnA"],[78994,1,"BAABCCBBABBAAA"],[79341,6,"BAABBCBAAABAAA"],[79342,6,"BAABBCBAAAAAAA"],[79491,6,"--------------"],[79493,6,"--------------"],[79582,0,"BAABCCBCBCBAAA"],[79644,4,"BAABCCBCCCBACC"],[79726,1,"BABCBBBACBBAAA"],[79728,1,"BAACCCBBACBAAA"],[79855,7,"BBABCCBBACBACC"],[79978,7,"--------------"],[80022,6,"--------------"],[80027,6,"--------------"],[80041,6,"--------------"],[80052,6,"--------------"],[80063,6,"--------------"],[80074,6,"--------------"],[80080,6,"--------------"],[80136,4,"--------------"],[80173,4,"--------------"],[80184,4,"--------------"],[80202,0,"BCACCCBAACCAnn"],[80203,0,"BAACCBBAACCAnA"],[80204,0,"BAACCBBAACCAnA"],[80232,5,"--------------"],[80237,5,"--------------"],[80240,5,"--------------"],[80251,5,"--------------"],[80252,5,"--------------"],[80258,5,"--------------"],[80269,5,"--------------"],[80270,5,"--------------"],[80272,5,"--------------"],[80273,5,"--------------"],[80274,5,"--------------"],[80275,5,"--------------"],[80356,5,"--------------"],[80366,5,"--------------"],[80392,5,"--------------"],[80395,5,"--------------"],[80415,7,"BACBBCBAACCAnA"],[80455,4,"--------------"],[80575,0,"BABBBBBBBBBABA"]],"geo":{"w":10387,"h":11594,"sd":{"Nijmegen-Centrum":{"d":"M6435,5964 6813,4728 6972,4772 7120,4796 7330,4815 7747,4804 7820,4783 7993,5301 8056,5386 8055,5457 8028,5511 7962,5540 7914,5575 7928,5591 7923,5611 7859,5675 7820,5672 7813,5700 7756,5681 7724,5699 7772,5715 7762,5801 7714,5814 7711,5805 7695,5821 7690,5867 7676,5871 7655,5843 7629,5855 7643,5890 7576,5910 7594,5950 7458,6001 7432,5933 7411,5942 7420,5964 7401,5971 7406,5985 7354,6006 7351,5960 7268,5968 7251,5991 7241,5983 7213,6010 7197,5999 7181,6025 7149,6006 7196,5957 7123,5896 7078,5950 7057,5897 7020,5916 7032,5929 7003,5970 7017,6001 6982,6009 6945,6000 6952,5981 6932,5975 6950,5960 6942,5939 6946,5904 6954,5902 6932,5874 6880,5921 6866,5905 6857,5911 6849,5901 6859,5858 6676,5831 6674,5845 6661,5842 6656,5863 6614,5839 6584,5874 6571,5870 6520,6036 6440,6193 6435,5964Z","lx":7312,"ly":5484,"area":1.46},"Dukenburg":{"d":"M2382,7920 3501,7697 3990,9630 4044,9840 4082,9942 4165,10137 4300,10344 4641,10753 3915,11342 3886,11347 3648,11594 3092,11165 2812,10913 2667,10760 2630,10774 2550,10852 2431,10717 2392,10648 2389,10550 2371,10465 2276,10329 2278,10316 2265,10300 2253,10301 2057,10039 2014,10000 1959,9899 1854,9749 1723,9654 1666,9570 1649,9521 1641,9465 1646,9406 1630,9354 1584,9254 1564,9264 1550,9238 1578,9223 1359,8752 1181,8276 2382,7920Z","lx":2854,"ly":9642,"area":7.19},"Nijmegen-Oost":{"d":"M8029,7965 6584,6519 6511,6423 6478,6354 6447,6251 6440,6193 6520,6036 6571,5870 6584,5874 6614,5839 6656,5863 6661,5842 6674,5845 6676,5831 6858,5857 6849,5901 6857,5911 6866,5905 6880,5921 6932,5874 6954,5902 6946,5904 6942,5939 6950,5960 6932,5975 6952,5981 6945,6000 6982,6009 7017,6001 7003,5970 7032,5929 7020,5916 7057,5897 7078,5950 7123,5896 7196,5957 7149,6006 7181,6025 7197,5999 7213,6010 7241,5983 7251,5991 7268,5968 7351,5960 7354,6006 7406,5985 7401,5971 7420,5964 7411,5942 7432,5933 7458,6001 7594,5950 7576,5910 7643,5890 7629,5855 7655,5843 7676,5871 7690,5867 7695,5821 7711,5805 7714,5814 7762,5801 7772,5715 7724,5699 7756,5681 7813,5700 7820,5672 7859,5675 7923,5611 7928,5591 7914,5575 7962,5540 8028,5511 8055,5457 8056,5386 7993,5301 7820,4783 7926,4745 8068,4646 8263,4469 8356,4316 8520,3941 8835,3986 8915,3948 8933,4253 8924,4445 8882,4583 8839,4592 8811,4661 8809,4685 8827,4735 8813,4791 8825,4860 8793,4877 8736,4933 8787,4914 8854,4957 8927,4982 8903,5005 8797,5212 8616,5391 8510,5443 8480,5475 8463,5475 8448,5504 8545,5554 8699,5612 8884,5747 9005,5816 9426,5998 9321,6041 9285,6034 9263,6059 9292,6115 9346,6138 9335,6166 9346,6174 9417,6222 9455,6239 9460,6233 9477,6249 9516,6298 9592,6364 9617,6399 9623,6439 9688,6462 9632,6598 9584,6640 9518,6773 9512,6811 9526,6884 9609,6932 9931,6995 10032,7001 10186,7059 10259,7100 10387,7243 10355,7287 10234,7368 10175,7452 10087,7480 10084,7473 9912,7459 9837,7642 9850,7677 9823,7686 9802,7732 9777,7758 9734,7775 9413,7835 9382,7848 9369,7809 9045,7987 9011,7943 8717,8133 8572,8174 8517,8214 8503,8243 8476,8250 8537,8465 8534,8527 8546,8577 8609,8729 8734,8989 8836,9137 8856,9123 8871,9141 8855,9210 8873,9311 8860,9348 8830,9379 8732,9433 8595,9461 8399,9440 8383,9441 8386,9457 8220,9421 8233,8462 8207,8292 8149,8136 8104,8060 8029,7965Z","lx":8161,"ly":6707,"area":7.65},"Nijmegen-Oud-West":{"d":"M5699,5638 5740,5564 5684,5541 5688,5527 5669,5520 5676,5503 5558,5467 5545,5489 5434,5431 5702,4915 5699,4671 5721,4591 5820,4464 5836,4467 5869,4416 5856,4411 5887,4339 5881,4335 5943,4211 6379,4522 6546,4623 6813,4728 6433,5975 6293,6297 6224,6422 6112,6560 5992,6673 5850,6775 5821,6735 5806,6749 5800,6738 5788,6738 5781,6731 5788,6724 5756,6677 5737,6689 5715,6652 5691,6665 5674,6635 5649,6656 5628,6624 5605,6642 5587,6618 5619,6592 5606,6565 5613,6560 5591,6531 5561,6546 5498,6441 5533,6405 5523,6383 5476,6415 5458,6392 5489,6362 5477,6343 5419,6400 5391,6367 5442,6301 5422,6281 5433,6270 5411,6248 5430,6229 5420,6219 5429,6209 5420,6204 5448,6174 5486,6175 5504,6155 5485,6137 5500,6122 5511,6140 5532,6126 5571,6171 5582,6161 5601,6180 5636,6150 5569,6091 5587,6073 5565,6054 5575,6043 5586,6058 5596,6048 5614,6025 5598,6014 5608,6002 5650,6047 5706,5990 5653,5946 5719,5854 5740,5850 5720,5789 5699,5802 5693,5790 5715,5782 5708,5755 5721,5749 5725,5733 5678,5756 5675,5738 5680,5701 5716,5702 5707,5697 5715,5683 5737,5692 5753,5661 5699,5638Z","lx":6116,"ly":5496,"area":2.01},"Nijmegen-Midden":{"d":"M4869,7355 5898,6744 6076,6597 6171,6492 6250,6380 6433,5975 6447,6251 6484,6371 6549,6477 6700,6643 8029,7965 8118,8081 8187,8226 8108,8253 8056,8291 8088,8343 7809,8528 7785,8580 7793,8645 7739,8658 7554,8665 7542,8628 7534,8461 7225,8467 7203,8472 7204,8696 6712,8692 6761,8400 6430,8352 6186,8289 6119,8253 5679,8744 5613,8683 5421,8879 5408,8861 5260,8998 5281,9024 5163,9136 5103,9074 5063,9109 5038,9078 5022,9090 4971,9026 4905,9079 4860,9018 4728,9103 4501,9218 4307,9368 4130,9194 4061,9290 4001,9233 3976,9240 3988,9290 3910,9308 3501,7697 4464,7507 4588,7470 4869,7355Z","lx":5823,"ly":7602,"area":7.12},"Nijmegen-Nieuw-West":{"d":"M3555,6372 4097,5280 4019,5244 4113,5039 4103,5038 4165,4829 4223,4694 4303,4549 4384,4356 4428,4376 4548,4111 4648,3851 4668,3691 4653,3566 4633,3531 4548,3446 4528,3386 4543,3326 4665,3174 5062,3493 5465,3843 5943,4211 5881,4335 5887,4339 5856,4411 5869,4416 5836,4467 5820,4464 5721,4591 5699,4671 5702,4915 5434,5431 5545,5489 5558,5467 5676,5503 5669,5520 5688,5527 5684,5541 5740,5564 5699,5638 5753,5661 5737,5692 5715,5683 5707,5697 5716,5702 5680,5701 5675,5738 5678,5756 5725,5733 5721,5749 5708,5755 5715,5782 5693,5790 5699,5802 5720,5789 5740,5850 5719,5854 5653,5946 5706,5990 5650,6047 5608,6002 5598,6014 5614,6025 5596,6048 5586,6058 5575,6043 5565,6054 5587,6073 5569,6091 5636,6150 5601,6180 5582,6161 5571,6171 5532,6126 5511,6140 5500,6122 5485,6137 5504,6155 5486,6175 5448,6174 5420,6204 5429,6209 5420,6219 5430,6229 5411,6248 5433,6270 5422,6281 5442,6301 5391,6367 5419,6400 5477,6343 5489,6362 5458,6392 5476,6415 5523,6383 5533,6405 5498,6441 5561,6546 5591,6531 5613,6560 5606,6565 5619,6592 5587,6618 5605,6642 5628,6624 5649,6656 5674,6635 5691,6665 5715,6652 5737,6689 5756,6677 5788,6724 5781,6731 5788,6738 5800,6738 5806,6749 5821,6735 5850,6775 4896,7340 4746,7410 4464,7507 3501,7697 3438,7443 3414,7239 3409,7079 3440,6760 3472,6617 3555,6372Z","lx":4741,"ly":5449,"area":6.52},"Nijmegen-Noord":{"d":"M5239,114 5514,100 5515,111 5984,68 6510,41 6809,0 6848,693 6858,692 6856,700 6913,682 6969,680 6964,672 7085,694 7100,661 7132,649 7318,663 7384,627 7400,644 7391,684 7538,703 7649,701 7802,658 7841,811 7896,797 8051,1377 8103,1520 8126,1985 8131,1997 8188,2009 8236,2214 8287,2336 8336,2520 8370,2666 8388,2793 8402,2827 8406,2821 8497,2954 8528,2974 8535,2985 8524,3030 8574,3079 8608,3092 8606,3118 8579,3141 8594,3156 8702,3059 8872,3259 8664,3609 8356,4316 8290,4430 8247,4487 8068,4646 7908,4755 7747,4804 7330,4815 7120,4796 6972,4772 6813,4728 6546,4623 6379,4522 5781,4090 5465,3843 4966,3412 4341,2918 4068,2727 4351,2581 4549,2448 4549,2423 4707,2452 4769,2376 4823,2372 4888,2485 5058,2488 5068,2502 5083,2473 5142,2350 5130,2339 5232,2129 5249,2057 5308,1901 5147,1811 5362,1478 5486,1253 5407,1220 5352,969 5370,854 5370,791 5324,637 5257,498 5227,467 4958,334 4959,97 5239,114Z","lx":6711,"ly":2400,"area":13.46},"Lindenholt":{"d":"M1192,5638 1408,5597 1504,5599 1603,5694 1607,5769 1700,5859 1898,5934 1943,5964 1985,6008 2030,6002 3049,5182 3136,5075 3189,5069 3235,5037 3243,5007 3322,4940 3371,4863 3409,4781 3449,4777 3759,4948 3754,5018 3762,5026 3813,5034 4018,5026 4113,5039 4019,5244 4097,5280 3555,6372 3472,6617 3426,6867 3410,7148 3438,7443 3501,7697 2382,7920 1181,8276 1130,8168 989,8076 946,7996 681,7998 462,7982 214,7946 0,7898 1192,5638Z","lx":2127,"ly":6495,"area":7.54},"Nijmegen-Zuid":{"d":"M5679,8744 6119,8253 6186,8289 6430,8352 6761,8400 6712,8692 7204,8696 7203,8472 7225,8467 7534,8461 7542,8628 7554,8665 7739,8658 7793,8645 7785,8580 7809,8528 8088,8343 8056,8291 8108,8253 8187,8226 8219,8345 8234,8483 8220,9421 7860,9419 7742,9400 7665,9401 7391,9434 6898,9593 6596,9633 6575,9694 6482,9681 6490,9644 6314,9651 6294,9611 6257,9609 5994,9653 5827,9700 5756,9733 5784,9877 5711,9942 5639,10030 5492,9860 5457,9878 4698,10523 4811,10604 4641,10753 4300,10344 4165,10137 4044,9840 3910,9308 3988,9290 3976,9240 4001,9233 4061,9290 4130,9194 4307,9368 4501,9218 4728,9103 4860,9018 4905,9079 4971,9026 5022,9090 5038,9078 5063,9109 5103,9074 5163,9136 5281,9024 5260,8998 5408,8861 5421,8879 5613,8683 5679,8744Z","lx":5553,"ly":9514,"area":4.67}}}};
+const NAMES = {
+  bloeiend_vrucht__en_zaaddragend: 'Bloeiend & vrucht- en zaaddragend',
+  bosplantsoen___blad: 'Organisch materiaal: blad',
+  bosplantsoen___leven_materiaal: 'Organisch materiaal: levend materiaal',
+  bosplantsoen___dood_hout: 'Organisch materiaal: dood hout',
+  diversiteit___bomen: 'Diversiteit: bomen',
+  diversiteit___bosplantsoen_struweel: 'Diversiteit: bosplantsoen (struweel)',
+  gelaagdheid___verschillende_groentypen: 'Gelaagdheid',
+  inheems_gebiedseigen___bomen: 'Inheems/gebiedseigen: bomen',
+  inheems_gebiedseigen___bosplantsoen: 'Inheems/gebiedseigen: bosplantsoen',
+  schuil__en_nestmogelijkheden: 'Nest- en schuilmogelijkheden',
+  leeftijdsopbouw_bomen: 'Leeftijdsopbouw bomen',
+  snoeibeeld___algemeen: 'Snoeibeeld',
+  structuur___boomkroonniveau: 'Horizontale verbindingen: boomkroonniveau',
+  structuur___grondniveau: 'Horizontale verbindingen: grondniveau'
+};
+const DESC_FIX = { bosplantsoen___dood_hout: ['Liggend én staand dood hout', 'Liggend óf staand dood hout', 'Geen dood hout aanwezig'] };
+const CRIT = DATA.crit, K = CRIT.length;
+const LAB = CRIT.map((c) => NAMES[c] || c);
+const DESC = CRIT.map((c, i) => DESC_FIX[c] || DATA.desc[i]);
+const CATS = ['A', 'B', 'C', 'n.v.t.', 'Niet ingevuld'];
+const CODE = { A: 0, B: 1, C: 2, n: 3, '-': 4 };
+const DIR = [1, 0, -1, 0, -1];
+const nm = (s) => (s === 'Niet ingevuld' ? 'Stadsdeel onbekend' : s);
+const short = (s) => s.replace(/^Nijmegen-/, '');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const f1 = new Intl.NumberFormat('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const fi = new Intl.NumberFormat('nl-NL');
+const pct = (v) => (v == null ? 'n.b.' : f1.format(v) + '%');
+const pp = (v) => (v == null ? 'n.b.' : (v > 0 ? '+' : v < 0 ? '−' : '±') + f1.format(Math.abs(v)) + ' pp');
+const r1 = (x) => Math.round(x * 10) / 10;
+const cls = (v, dir) => (!dir || !v ? '' : v * dir > 0 ? 'pos' : 'neg');
+
+// locations with final score
+const LOCS = DATA.locs.map(([link, si, codes]) => {
+  const sd = DATA.sds[si];
+  const c = codes.split('').map((x) => CODE[x]);
+  let eind, bep = [];
+  if (c.every((x) => x === 4)) eind = 'leeg';
+  else if (c.some((x) => x === 4)) eind = 'onv';
+  else {
+    const s = c.filter((x) => x <= 2);
+    if (!s.length) eind = 'nvt';
+    else { const m = Math.max(...s); eind = 'ABC'[m]; bep = c.map((x, i) => (x === m ? i : -1)).filter((i) => i >= 0); }
+  }
+  return { link, sd, c, eind, bep, nC: c.filter((x) => x === 2).length };
+});
+const districts = [...new Set(LOCS.map((l) => l.sd))].sort((a, b) => LOCS.filter((l) => l.sd === b).length - LOCS.filter((l) => l.sd === a).length);
+
+function agg(set) {
+  const L = set ? LOCS.filter((l) => set.has(l.sd)) : LOCS;
+  const cnt = CRIT.map(() => [0, 0, 0, 0, 0]);
+  const e = { A: 0, B: 0, C: 0, x: 0 };
+  const oorzaak = Array(K).fill(0), bijna = Array(K).fill(0);
+  L.forEach((l) => {
+    l.c.forEach((x, i) => cnt[i][x]++);
+    if (l.eind === 'A' || l.eind === 'B' || l.eind === 'C') e[l.eind]++; else e.x++;
+    if (l.eind === 'C') { l.bep.forEach((i) => oorzaak[i]++); if (l.bep.length === 1) bijna[l.bep[0]]++; }
+  });
+  const beo = e.A + e.B + e.C;
+  return { n: L.length, cnt, e, beo, oorzaak, bijna };
+}
+const TOT = agg(null);
+const SDSTAT = {};
+districts.forEach((d) => { SDSTAT[d] = agg(new Set([d])); });
+
+let sel = ['Dukenburg'];
+try { const s = JSON.parse(localStorage.getItem('bd-sel2')); if (Array.isArray(s)) sel = s.filter((x) => districts.includes(x)); } catch (e) {}
+let diffCat = 0, shown = 50;
+
+// ---------- map ----------
+const G = DATA.geo;
+const mapbox = document.getElementById('mapbox');
+const statsC = Object.entries(SDSTAT).filter(([d, s]) => G.sd[d] && s.beo >= 10).map(([, s]) => s.e.C / s.beo * 100);
+const cMin = Math.min(...statsC), cMax = Math.max(...statsC);
+const lo = [246, 226, 211], hi = [166, 60, 28];
+const colorFor = (d) => {
+  const s = SDSTAT[d];
+  if (!s || s.beo < 10) return null;
+  const t = cMax > cMin ? (s.e.C / s.beo * 100 - cMin) / (cMax - cMin) : 0.5;
+  return `rgb(${lo.map((v, i) => Math.round(v + (hi[i] - v) * t)).join(',')})`;
+};
+document.getElementById('scale').innerHTML =
+  `<span>${pct(r1(cMin))}</span><i style="background:linear-gradient(90deg,rgb(${lo}),rgb(${hi}))"></i><span>${pct(r1(cMax))} eindscore C</span>` +
+  `<em><i style="background:repeating-linear-gradient(45deg,#c9d3cc 0 4px,#eef2ef 4px 8px)"></i>minder dan 10 beoordeelde locaties</em>`;
+
+function drawMap() {
+  const W = G.w, H = G.h, k = W / Math.max(mapbox.clientWidth, 1);
+  const has = sel.length > 0;
+  const paths = Object.entries(G.sd).map(([d, g]) => {
+    const col = colorFor(d);
+    const on = sel.includes(d);
+    const fill = col || 'url(#hatch)';
+    return `<path d="${g.d}" data-sd="${esc(d)}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${esc(d)}"
+      style="fill:${fill};fill-opacity:${!has || on ? 1 : 0.45};stroke-width:${(on ? 4 : 1.5) * k}px;${on ? 'stroke:var(--sel)' : ''}"></path>`;
+  });
+  // selected outlines on top
+  const tops = sel.filter((d) => G.sd[d]).map((d) => `<path d="${G.sd[d].d}" style="fill:none;stroke:var(--sel);stroke-width:${4 * k}px;pointer-events:none"></path>`);
+  const fs = 13 * k;
+  const labels = Object.entries(G.sd).map(([d, g]) => {
+    const s = SDSTAT[d];
+    const v = s && s.beo >= 10 ? pct(r1(s.e.C / s.beo * 100)) : s ? s.n + ' loc.' : '';
+    const small = g.area < 2.5;
+    return `<text x="${g.lx}" y="${g.ly}" text-anchor="middle" style="font-size:${(small ? 11 : 13) * k}px;stroke-width:${3 * k}px">${esc(short(d))}${small ? '' : `<tspan class="p" x="${g.lx}" dy="${1.2 * fs}">${v}</tspan>`}</text>`;
+  });
+  mapbox.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="group" aria-label="Kaart van de stadsdelen">
+    <defs><pattern id="hatch" width="${8 * k}" height="${8 * k}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${8 * k}" height="${8 * k}" fill="#eef2ef"/><rect width="${4 * k}" height="${8 * k}" fill="#c9d3cc"/></pattern></defs>
+    ${paths.join('')}${tops.join('')}${labels.join('')}</svg><div class="tip" id="tip" hidden></div>`;
+}
+function toggle(d) { sel = sel.includes(d) ? sel.filter((x) => x !== d) : [...sel, d]; render(); }
+mapbox.addEventListener('click', (e) => { const p = e.target.closest('path[data-sd]'); if (p) toggle(p.dataset.sd); });
+mapbox.addEventListener('keydown', (e) => { const p = e.target.closest('path[data-sd]'); if (p && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); toggle(p.dataset.sd); } });
+mapbox.addEventListener('mousemove', (e) => {
+  const tip = document.getElementById('tip'); if (!tip) return;
+  const p = e.target.closest('path[data-sd]');
+  if (!p) { tip.hidden = true; return; }
+  const d = p.dataset.sd, s = SDSTAT[d];
+  tip.innerHTML = `<b>${esc(d)}</b>${s ? `${fi.format(s.n)} locaties, ${fi.format(s.beo)} beoordeeld<br>Eindscore B: ${s.beo ? pct(r1(s.e.B / s.beo * 100)) : 'n.b.'}<br>Eindscore C: ${s.beo ? pct(r1(s.e.C / s.beo * 100)) : 'n.b.'}` : 'Geen locaties'}<br><span style="color:var(--muted)">Klik om ${sel.includes(d) ? 'uit' : 'aan'} te zetten</span>`;
+  tip.hidden = false;
+  const b = mapbox.getBoundingClientRect();
+  const x = e.clientX - b.left, y = e.clientY - b.top;
+  tip.style.left = Math.max(0, Math.min(x + 14, b.width - tip.offsetWidth)) + 'px';
+  tip.style.top = Math.min(y + 14, b.height - tip.offsetHeight) + 'px';
+});
+mapbox.addEventListener('mouseleave', () => { const t = document.getElementById('tip'); if (t) t.hidden = true; });
+const mapRO = new ResizeObserver(() => drawMap());
+mapRO.observe(mapbox);
+
+// ---------- rendering ----------
+function rowHTML(lab, desc, t, s, extra) {
+  const sBar = s == null ? '' : `<div class="bar-s" style="width:${Math.min(100, s).toFixed(2)}%"></div>`;
+  const vals = s == null ? `<b>${pct(t)}</b><small>geheel</small>` : `<b>${pct(s)}</b><small>geheel ${pct(t)}</small>`;
+  const aria = esc(lab) + ': ' + (s == null ? '' : 'selectie ' + pct(s) + ', ') + 'geheel ' + pct(t);
+  return `<div class="row"><div class="lab"><strong>${esc(lab)}</strong>${desc ? `<small>${esc(desc)}</small>` : ''}</div>
+    <div class="track" role="img" aria-label="${aria}"><div class="bar-t" style="width:${Math.min(100, t).toFixed(2)}%"></div>${sBar}</div>
+    <div class="vals">${extra || vals}</div></div>`;
+}
+
+function render() {
+  try { localStorage.setItem('bd-sel2', JSON.stringify(sel)); } catch (e) {}
+  const has = sel.length > 0;
+  const S = has ? agg(new Set(sel)) : null;
+  const selName = !has ? 'Selectie' : sel.length === 1 ? nm(sel[0]) : sel.length === districts.length ? 'Alle stadsdelen' : sel.length + ' stadsdelen';
+  document.querySelectorAll('.selnaam').forEach((e) => { e.textContent = selName; });
+
+  drawMap();
+  document.getElementById('chips').innerHTML = districts.map((d) =>
+    `<button type="button" class="chip" data-d="${esc(d)}" aria-pressed="${sel.includes(d)}">${esc(nm(d))}<span>${fi.format(SDSTAT[d].n)}</span></button>`).join('');
+
+  // KPIs
+  const share = (A, key) => (A && A.beo ? A.e[key] / A.beo * 100 : null);
+  const xs = (A) => (A && A.n ? A.e.x / A.n * 100 : null);
+  document.getElementById('k-n').textContent = has ? fi.format(S.n) : '0';
+  document.getElementById('k-nd').textContent = 'van ' + fi.format(TOT.n) + ' locaties';
+  [['k-b', 'B', (A) => share(A, 'B'), 1], ['k-c', 'C', (A) => share(A, 'C'), -1], ['k-x', 'x', xs, -1]].forEach(([id, , fn]) => {
+    const s = has ? fn(S) : null, t = fn(TOT);
+    document.getElementById(id).textContent = has ? pct(r1(s ?? 0)) : pct(r1(t));
+    document.getElementById(id + 'd').textContent = has ? (s == null ? 'geen beoordeelde locaties' : pp(r1(s) - r1(t)) + ' t.o.v. geheel (' + pct(r1(t)) + ')') : 'geheel';
+  });
+
+  // title + lede
+  document.getElementById('titel').textContent = has ? selName + ' vergeleken met het geheel' : 'Biodiversiteit per stadsdeel';
+  if (has && S.beo) {
+    const top = S.oorzaak.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0])[0];
+    document.getElementById('lede').innerHTML = `${esc(selName)} ${sel.length > 1 ? 'tellen samen' : 'telt'} <b>${fi.format(S.n)}</b> locaties, waarvan <b>${fi.format(S.beo)}</b> beoordeeld. Daarvan heeft <b>${pct(r1(share(S, 'C')))}</b> eindscore C, tegen <b>${pct(r1(share(TOT, 'C')))}</b> in het geheel. De C komt het vaakst van <b>${esc(LAB[top[1]])}</b> (${pct(S.e.C ? r1(top[0] / S.e.C * 100) : 0)} van de C-locaties).`;
+  } else if (has) {
+    document.getElementById('lede').textContent = `${selName} heeft geen beoordeelde locaties.`;
+  } else {
+    document.getElementById('lede').textContent = `Klik op de kaart een of meer stadsdelen aan om ze te vergelijken met alle ${fi.format(TOT.n)} locaties.`;
+  }
+
+  // eindscore
+  const eRows = [['A', 'Alle maatlatten A (of n.v.t.)', 'A'], ['B', 'Laagste score is een B', 'B'], ['C', 'Minstens één maatlat C', 'C'], ['Niet beoordeeld', 'Eén of meer maatlatten niet ingevuld', 'x']];
+  document.getElementById('eindrows').innerHTML = eRows.map(([lab, desc, key]) =>
+    rowHTML(lab, desc, TOT.e[key] / TOT.n * 100, has && S.n ? S.e[key] / S.n * 100 : null,
+      has && S.n ? `<b>${pct(S.e[key] / S.n * 100)}</b><small>${fi.format(S.e[key])} locaties</small><small>geheel ${pct(TOT.e[key] / TOT.n * 100)}</small>` : `<b>${pct(TOT.e[key] / TOT.n * 100)}</b><small>${fi.format(TOT.e[key])} locaties</small>`)).join('');
+
+  const order = TOT.oorzaak.map((v, i) => i).sort((a, b) => TOT.oorzaak[b] - TOT.oorzaak[a]).filter((i) => TOT.oorzaak[i] > 0);
+  document.getElementById('oorzaak').innerHTML = order.slice(0, 8).map((i) =>
+    rowHTML(LAB[i], '', TOT.oorzaak[i] / TOT.e.C * 100, has && S.e.C ? S.oorzaak[i] / S.e.C * 100 : null)).join('') +
+    (order.length > 8 ? `<p class="note">Overige maatlatten: samen minder dan ${pct(r1(TOT.oorzaak[order[8]] / TOT.e.C * 100))} per maatlat.</p>` : '');
+
+  const B = has ? S : TOT;
+  const bijnaTot = B.bijna.reduce((a, b) => a + b, 0);
+  document.getElementById('bijna-n').textContent = `${fi.format(bijnaTot)} locaties ${has ? 'in ' + selName : 'in totaal'} hebben precies één C.`;
+  const bOrder = B.bijna.map((v, i) => i).filter((i) => B.bijna[i] > 0).sort((a, b) => B.bijna[b] - B.bijna[a]);
+  const bMax = Math.max(1, ...B.bijna);
+  document.getElementById('bijna').innerHTML = bOrder.length ? bOrder.map((i) =>
+    `<div class="row"><div class="lab"><strong>${esc(LAB[i])}</strong></div><div class="track" role="img" aria-label="${esc(LAB[i])}: ${B.bijna[i]} locaties"><div class="bar-s" style="width:${(B.bijna[i] / bMax * 100).toFixed(1)}%"></div></div><div class="vals"><b>${fi.format(B.bijna[i])}</b><small>locaties</small></div></div>`).join('')
+    : '<p class="empty">Geen locaties met precies één C.</p>';
+
+  // per maatlat cards
+  document.getElementById('kaarten').innerHTML = CRIT.map((c, i) => {
+    const rows = CATS.map((lab, k) => {
+      const t = TOT.cnt[i][k] / TOT.n * 100;
+      const s = has && S.n ? S.cnt[i][k] / S.n * 100 : null;
+      const desc = k < 3 ? DESC[i][k] : k === 3 ? 'Niet van toepassing' : 'Geen score ingevuld';
+      return rowHTML(lab, desc, t, s);
+    }).join('');
+    return `<article class="card"><h3>${esc(LAB[i])}<span>${has ? esc(selName) + ' vs geheel' : 'geheel'}</span></h3><div class="rows">${rows}</div></article>`;
+  }).join('');
+
+  renderDiff(S, has && S.n > 0);
+  renderTable(S, has && S.n > 0);
+  renderLocs();
+}
+
+function renderDiff(S, has) {
+  const box = document.getElementById('diff');
+  if (!has) { box.innerHTML = '<p class="empty">Kies een of meer stadsdelen om verschillen te zien.</p>'; return; }
+  const v = CRIT.map((c, i) => r1(r1(S.cnt[i][diffCat] / S.n * 100) - r1(TOT.cnt[i][diffCat] / TOT.n * 100)));
+  const max = Math.max(5, ...v.map(Math.abs));
+  const dir = DIR[diffCat];
+  box.innerHTML = CRIT.map((c, i) => {
+    const x = v[i], w = Math.abs(x) / max * 40;
+    const col = !dir || !x ? 'var(--muted)' : x * dir > 0 ? 'var(--good)' : 'var(--bad)';
+    const pos = x >= 0 ? 'left:50%' : `left:${50 - w}%`;
+    const lab = x >= 0 ? `left:calc(${50 + w}% + 8px)` : `right:calc(${50 + w}% + 8px)`;
+    return `<div class="drow"><span>${esc(LAB[i])}</span><div class="dtrack" role="img" aria-label="${esc(LAB[i])}: ${pp(x)}"><div class="ax"></div><div class="dbar" style="${pos};width:${w}%;background:${col}"></div><span class="dval" style="${lab};color:${col}">${pp(x)}</span></div></div>`;
+  }).join('');
+}
+
+function renderTable(S, has) {
+  const f = document.getElementById('tabfilter').value;
+  let out = '';
+  CRIT.forEach((c, i) => {
+    if (f && f !== c) return;
+    out += `<tr class="grp"><td colspan="7">${esc(LAB[i])}</td></tr>`;
+    CATS.forEach((lab, k) => {
+      const t = r1(TOT.cnt[i][k] / TOT.n * 100);
+      const s = has ? r1(S.cnt[i][k] / S.n * 100) : null;
+      const d = has ? r1(s - t) : null;
+      const desc = k < 3 ? DESC[i][k] : k === 3 ? 'Niet van toepassing' : 'Geen score ingevuld';
+      out += `<tr><td>${esc(lab)}</td><td>${esc(desc)}</td><td>${has ? fi.format(S.cnt[i][k]) : 'n.b.'}</td><td>${pct(s)}</td><td>${fi.format(TOT.cnt[i][k])}</td><td>${pct(t)}</td><td class="${cls(d, DIR[k])}">${pp(d)}</td></tr>`;
+    });
+  });
+  document.getElementById('tbody').innerHTML = out;
+}
+
+function filteredLocs() {
+  const q = document.getElementById('zoek').value.trim();
+  const fe = document.getElementById('fEind').value;
+  const fm = document.getElementById('fMaat').value;
+  const onlySel = document.getElementById('fSel').checked && sel.length > 0;
+  return LOCS.filter((l) =>
+    (!q || String(l.link).startsWith(q)) &&
+    (!onlySel || sel.includes(l.sd)) &&
+    (!fe || (fe === 'x' ? !'ABC'.includes(l.eind) || l.eind === 'nvt' : l.eind === fe)) &&
+    (fm === '' || l.bep.includes(+fm)));
+}
+function renderLocs() {
+  const L = filteredLocs();
+  const eLab = (l) => ({ A: 'A', B: 'B', C: 'C', leeg: 'Niet beoordeeld', onv: 'Onvolledig', nvt: 'n.v.t.' }[l.eind]);
+  const eCls = (l) => ('ABC'.includes(l.eind) && l.eind.length === 1 ? 'b-' + l.eind : 'b-x');
+  const bepTxt = (l) => (l.eind === 'leeg' ? 'Geen maatlat ingevuld' : l.eind === 'onv' ? 'Ontbreekt: ' + l.c.map((x, i) => (x === 4 ? LAB[i] : null)).filter(Boolean).join(', ') : l.bep.map((i) => LAB[i]).join(', '));
+  document.getElementById('locbody').innerHTML = L.slice(0, shown).map((l) =>
+    `<tr><td>${l.link}</td><td>${esc(nm(l.sd))}</td><td><span class="badge ${eCls(l)}">${esc(eLab(l))}</span></td><td>${'ABC'.includes(l.eind) && l.eind.length === 1 ? l.nC : ''}</td><td>${esc(bepTxt(l))}</td></tr>`).join('') ||
+    '<tr><td colspan="5" class="empty" style="text-align:left;padding:16px">Geen locaties gevonden.</td></tr>';
+  document.getElementById('loccount').textContent = `${fi.format(Math.min(shown, L.length))} van ${fi.format(L.length)} locaties getoond.`;
+  document.getElementById('meer').hidden = L.length <= shown;
+}
+
+// ---------- controls ----------
+document.getElementById('tabfilter').insertAdjacentHTML('beforeend', CRIT.map((c, i) => `<option value="${esc(c)}">${esc(LAB[i])}</option>`).join(''));
+document.getElementById('fMaat').insertAdjacentHTML('beforeend', CRIT.map((c, i) => `<option value="${i}">${esc(LAB[i])}</option>`).join(''));
+document.getElementById('tabfilter').addEventListener('change', render);
+document.getElementById('chips').addEventListener('click', (e) => { const b = e.target.closest('.chip'); if (b) toggle(b.dataset.d); });
+document.getElementById('alle').addEventListener('click', () => { sel = districts.slice(); render(); });
+document.getElementById('wis').addEventListener('click', () => { sel = []; render(); });
+document.getElementById('catkeuze').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  diffCat = +b.dataset.cat;
+  document.querySelectorAll('#catkeuze button').forEach((x) => x.setAttribute('aria-pressed', x === b));
+  render();
+});
+['zoek', 'fEind', 'fMaat', 'fSel'].forEach((id) => document.getElementById(id).addEventListener('input', () => { shown = 50; renderLocs(); }));
+document.getElementById('meer').addEventListener('click', () => { shown += 100; renderLocs(); });
+document.getElementById('kopieer').addEventListener('click', async (e) => {
+  const b = e.currentTarget, txt = filteredLocs().map((l) => l.link).join('\n');
+  try { await navigator.clipboard.writeText(txt); b.textContent = 'Gekopieerd'; } catch (err) { b.textContent = 'Kopiëren lukte niet'; }
+  setTimeout(() => { b.textContent = 'Kopieer linknummers'; }, 2000);
+});
+render();
+}
+</script>
+</body>
+</html>
